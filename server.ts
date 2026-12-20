@@ -77,6 +77,9 @@ function normalizeChatId(raw: string | undefined): string {
       return `@${slug}`;
     }
   }
+  if (/^[a-zA-Z][a-zA-Z0-9_]{3,31}$/.test(trimmed)) {
+    return `@${trimmed}`;
+  }
   return trimmed;
 }
 
@@ -289,14 +292,16 @@ async function startServer() {
         }
       );
 
-      if (!telegramRes.ok) {
-        res.status(502).json({ ok: false, reason: 'relay_error' });
-        return;
-      }
-
-      const data = (await telegramRes.json()) as { ok?: boolean };
-      if (!data.ok) {
-        res.status(502).json({ ok: false, reason: 'relay_error' });
+      const data = (await telegramRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error_code?: number;
+      };
+      if (!telegramRes.ok || !data.ok) {
+        res.status(502).json({
+          ok: false,
+          reason: 'relay_error',
+          errorCode: typeof data.error_code === 'number' ? data.error_code : telegramRes.status,
+        });
         return;
       }
 

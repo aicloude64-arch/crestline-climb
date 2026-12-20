@@ -83,32 +83,25 @@ export function getPublicChannelUrl(serverUrl?: string | null): string {
 }
 
 export function formatScoreShareText(
-  payload: ScoreSubmissionPayload,
-  channelUrl?: string | null
+  payload: ScoreSubmissionPayload
 ): string {
   const driverName = sanitizeDriverName(payload.driverName, 'Trail Driver');
   const distance = Math.max(0, Math.floor(payload.distance));
   const stageName = STAGES[payload.stageId]?.name ?? payload.stageId;
   const vehicleName = VEHICLES[payload.vehicleId]?.name ?? payload.vehicleId;
-  const targetChannel = getPublicChannelUrl(channelUrl);
   return [
-    `Crestline Climb — ${distance.toLocaleString()}m`,
+    `🏆 Crestline Climb — ${distance.toLocaleString()}m`,
     `Driver: ${driverName}`,
     `Stage: ${stageName} | Vehicle: ${vehicleName}`,
     payload.flips > 0 ? `Stunts: ${payload.flips} Flips (${payload.maxCombo}x Combo)` : null,
-    `Channel: ${targetChannel}`,
   ]
     .filter(Boolean)
     .join('\n');
 }
 
-export function buildTelegramShareUrl(
-  payload: ScoreSubmissionPayload,
-  channelUrl?: string | null
-): string {
-  const targetChannel = getPublicChannelUrl(channelUrl);
-  const text = formatScoreShareText(payload, targetChannel);
-  return `https://t.me/share/url?url=${encodeURIComponent(targetChannel)}&text=${encodeURIComponent(text)}`;
+export function buildTelegramShareUrl(payload: ScoreSubmissionPayload): string {
+  const text = formatScoreShareText(payload);
+  return `https://t.me/share/url?text=${encodeURIComponent(text)}`;
 }
 
 export async function fetchTelegramRelayStatus(): Promise<TelegramRelayStatus> {
@@ -151,11 +144,8 @@ export async function fetchTelegramRelayStatus(): Promise<TelegramRelayStatus> {
   }
 }
 
-export async function copyScoreSummary(
-  payload: ScoreSubmissionPayload,
-  channelUrl?: string | null
-): Promise<boolean> {
-  const summaryText = formatScoreShareText(payload, channelUrl);
+export async function copyScoreSummary(payload: ScoreSubmissionPayload): Promise<boolean> {
+  const summaryText = formatScoreShareText(payload);
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(summaryText);
@@ -180,18 +170,21 @@ export async function shareScoreCard(payload: ScoreSubmissionPayload): Promise<S
       return { ok: true, message: 'Score card shared!' };
     }
     if (await copyScoreSummary(payload)) {
-      return { ok: true, message: 'Score copied! Paste in Telegram or any chat.' };
+      return { ok: true, message: 'Score card copied! Paste it into Telegram or any chat.' };
     }
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
       return { ok: false, reason: 'relay_error', message: 'Share cancelled.' };
+    }
+    if (await copyScoreSummary(payload)) {
+      return { ok: true, message: 'Score card copied! Paste it into Telegram or any chat.' };
     }
   }
 
   return {
     ok: false,
     reason: 'not_configured',
-    message: 'Tap Share to Telegram above to send your score.',
+    message: 'Could not open share sheet — tap Copy to copy your score card.',
   };
 }
 
@@ -211,7 +204,7 @@ export async function submitScoreToTelegram(
     return {
       ok: false,
       reason: 'not_configured',
-      message: 'Live bot relay not set for APK — use Share via Telegram.',
+      message: 'Live channel bot is not linked to this APK build — use Share Score Card.',
     };
   }
 
@@ -221,7 +214,7 @@ export async function submitScoreToTelegram(
     return {
       ok: false,
       reason: 'invalid_input',
-      message: 'Reach at least 10m to share a score.',
+      message: 'Reach at least 10m to post a score.',
     };
   }
 
@@ -244,6 +237,7 @@ export async function submitScoreToTelegram(
     const data = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       reason?: ScoreSubmissionResult['reason'];
+      errorCode?: number;
     };
 
     if (res.ok && data.ok) {
@@ -257,7 +251,7 @@ export async function submitScoreToTelegram(
       return {
         ok: false,
         reason: 'rate_limited',
-        message: 'Already shared recently — try again in a moment.',
+        message: 'Already posted recently — try again in a moment.',
       };
     }
 
@@ -265,7 +259,23 @@ export async function submitScoreToTelegram(
       return {
         ok: false,
         reason: 'not_configured',
-        message: 'Relay not active right now — saved locally.',
+        message: 'Bot relay is not configured on the server yet.',
+      };
+    }
+
+    if (data.errorCode === 401 || data.errorCode === 403) {
+      return {
+        ok: false,
+        reason: 'relay_error',
+        message: 'Telegram bot lacks channel admin permission or token is invalid.',
+      };
+    }
+
+    if (data.errorCode === 400) {
+      return {
+        ok: false,
+        reason: 'relay_error',
+        message: 'Telegram rejected target channel — check TELEGRAM_CHAT_ID.',
       };
     }
 

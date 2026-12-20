@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, ExternalLink, Ghost, Send, Trophy, User, X } from 'lucide-react';
+import { Copy, ExternalLink, Ghost, Send, Share2, Trophy, User, X } from 'lucide-react';
 import { STAGE_ORDER, STAGES, VEHICLES } from '../game/catalog';
 import { loadGhost } from '../game/ghost';
 import { sanitizeDriverName } from '../game/storage';
@@ -7,6 +7,7 @@ import {
   buildTelegramShareUrl,
   copyScoreSummary,
   ScoreSubmissionResult,
+  shareScoreCard,
   TelegramRelayStatus,
 } from '../game/telegramLeaderboard';
 import { StageId, VehicleId } from '../game/types';
@@ -50,6 +51,7 @@ export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
   const stageGhost = loadGhost(stageId);
   const localBest = localBestDistances[stageId] ?? 0;
   const cleanDriver = sanitizeDriverName(draftName, driverName);
+  const canDirectPost = relayStatus.relayEndpointAvailable && relayStatus.configured;
   const sharePayload = {
     driverName: cleanDriver,
     stageId,
@@ -59,7 +61,7 @@ export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
     maxCombo: 1,
     isNewRecord: true,
   };
-  const telegramShareUrl = buildTelegramShareUrl(sharePayload, relayStatus.channelUrl);
+  const telegramShareUrl = buildTelegramShareUrl(sharePayload);
 
   const commitName = (val: string) => {
     const clean = sanitizeDriverName(val, driverName);
@@ -79,14 +81,20 @@ export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
     setPostingStage(null);
   };
 
+  const handleShareCard = async () => {
+    commitName(draftName);
+    const res = await shareScoreCard(sharePayload);
+    setPostFeedback(res);
+  };
+
   const handleCopyCard = async () => {
     commitName(draftName);
-    const copied = await copyScoreSummary(sharePayload, relayStatus.channelUrl);
+    const copied = await copyScoreSummary(sharePayload);
     setPostFeedback({
       ok: copied,
       message: copied
-        ? 'Score card copied to clipboard!'
-        : 'Tap Share via Telegram to send your score.',
+        ? 'Score card copied! Paste it into Telegram or any chat.'
+        : 'Could not access clipboard on this device.',
     });
   };
 
@@ -156,7 +164,7 @@ export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
                 </div>
               </div>
 
-              {relayStatus.relayEndpointAvailable && (
+              {canDirectPost && (
                 <button
                   type="button"
                   onClick={onToggleAutoPost}
@@ -210,9 +218,11 @@ export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
                 Public Telegram Score Channel
               </div>
               <div className="text-[11px] short:text-[10px] text-slate-300 leading-snug">
-                {relayStatus.relayEndpointAvailable && relayStatus.configured
+                {canDirectPost
                   ? 'Live bot relay active — new best distances automatically post to the channel.'
-                  : 'APK bot relay is offline — share your score via Telegram or open the channel below.'}
+                  : relayStatus.relayEndpointAvailable
+                    ? 'Relay server reached, but Telegram bot credentials are not configured yet.'
+                    : 'Channel bot relay is not linked to this APK build yet — share or copy your score card below.'}
               </div>
             </div>
 
@@ -241,7 +251,7 @@ export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
             </div>
           )}
 
-          {/* Row 3: Selected Stage Personal Best & Post / Telegram Share */}
+          {/* Row 3: Selected Stage Personal Best & Post / Share */}
           <div className="rounded-xl border border-amber-500/40 bg-slate-950/75 px-3 py-2 sm:px-4 sm:py-2.5 short:py-1.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="flex h-8 w-8 sm:h-10 sm:w-10 short:h-7 short:w-7 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 shrink-0">
@@ -257,46 +267,67 @@ export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
               </div>
             </div>
 
-            {relayStatus.relayEndpointAvailable ? (
-              <button
-                type="button"
-                disabled={localBest < 10 || postingStage === stageId}
-                onClick={() => void handlePostBest(stageId)}
-                className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-sky-400/60 bg-sky-950/70 px-3 py-1.5 sm:py-2 short:py-1 text-xs font-bold text-sky-200 transition-colors hover:bg-sky-900 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{postingStage === stageId ? 'Posting...' : 'Post Best to Channel'}</span>
-              </button>
-            ) : (
+            {canDirectPost ? (
               <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                {localBest >= 10 ? (
-                  <a
-                    href={telegramShareUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => {
-                      void copyScoreSummary(sharePayload, relayStatus.channelUrl);
-                    }}
-                    className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-sky-500 px-3 py-1.5 short:py-1 text-xs font-extrabold text-slate-950 transition-colors hover:bg-sky-400"
-                  >
-                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Share via Telegram</span>
-                  </a>
-                ) : (
-                  <span className="text-[11px] font-medium text-slate-400">
-                    Drive 10m+ to share
-                  </span>
-                )}
+                <button
+                  type="button"
+                  disabled={localBest < 10 || postingStage === stageId}
+                  onClick={() => void handlePostBest(stageId)}
+                  className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-sky-400/60 bg-sky-950/70 px-3 py-1.5 sm:py-2 short:py-1 text-xs font-bold text-sky-200 transition-colors hover:bg-sky-900 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{postingStage === stageId ? 'Posting...' : 'Post Best to Channel'}</span>
+                </button>
                 {localBest >= 10 && (
                   <button
                     type="button"
                     onClick={() => void handleCopyCard()}
                     aria-label="Copy score card"
-                    className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 short:py-1 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white"
+                    className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 sm:py-2 short:py-1 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white"
                   >
                     <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Copy</span>
                   </button>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {localBest >= 10 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleShareCard()}
+                      className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-sky-500 px-3 py-1.5 short:py-1 text-xs font-extrabold text-slate-950 transition-colors hover:bg-sky-400"
+                    >
+                      <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Share Score Card</span>
+                    </button>
+                    <a
+                      href={telegramShareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        void copyScoreSummary(sharePayload);
+                      }}
+                      className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-sky-400/50 bg-sky-950/60 px-2.5 py-1.5 short:py-1 text-xs font-bold text-sky-200 transition-colors hover:bg-sky-900"
+                    >
+                      <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Telegram</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCard()}
+                      aria-label="Copy score card"
+                      className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 short:py-1 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white"
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Copy</span>
+                    </button>
+                  </>
+                ) : (
+                  <span className="text-[11px] font-medium text-slate-400">
+                    Drive 10m+ to share
+                  </span>
                 )}
               </div>
             )}

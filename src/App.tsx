@@ -39,6 +39,7 @@ import {
 } from './game/catalog';
 import { applyDailyRewardClaim, getDailyRewardStatus, getLocalDateKey } from './game/dailyRewards';
 import { HillClimbEngine } from './game/engine';
+import { loadGhost } from './game/ghost';
 import {
   applyRunToDailyQuests,
   claimDailyQuestReward,
@@ -394,8 +395,13 @@ export default function App() {
         setRunSummary(summary);
         setGameState('GAME_OVER');
 
-        // Auto-post new stage records >= 25m to the public Telegram channel when enabled
-        if (prevSnap.telegramAutoPost && summary.isNewRecord && summary.distance >= 25) {
+        // Auto-post new stage records >= 25m to the public Telegram channel when live relay is active
+        if (
+          prevSnap.telegramAutoPost &&
+          summary.isNewRecord &&
+          summary.distance >= 25 &&
+          hasRelayEndpoint()
+        ) {
           setPostingScore(true);
           void submitScoreToTelegram({
             driverName: prevSnap.driverName,
@@ -582,10 +588,11 @@ export default function App() {
   const handlePostBestScore = useCallback(async (targetStage: StageId) => {
     const current = saveRef.current;
     const best = current.bestDistances[targetStage] ?? 0;
+    const ghostVehicle = loadGhost(targetStage)?.vehicleId ?? current.selectedVehicle;
     return submitScoreToTelegram({
       driverName: current.driverName,
       stageId: targetStage,
-      vehicleId: current.selectedVehicle,
+      vehicleId: ghostVehicle,
       distance: best,
       flips: 0,
       maxCombo: 1,
@@ -605,12 +612,13 @@ export default function App() {
       maxCombo: runSummary.maxCombo,
       isNewRecord: runSummary.isNewRecord,
     };
-    const res = hasRelayEndpoint()
+    const canPostToChannel = relayStatus.relayEndpointAvailable && relayStatus.configured;
+    const res = canPostToChannel
       ? await submitScoreToTelegram(payload)
       : await shareScoreCard(payload);
     setScorePostResult(res);
     setPostingScore(false);
-  }, [runSummary]);
+  }, [relayStatus.configured, relayStatus.relayEndpointAvailable, runSummary]);
 
   const handleOpenDailyHub = useCallback((initialTab: DailyModalTab) => {
     setTodayKey(getLocalDateKey());
@@ -1138,14 +1146,13 @@ export default function App() {
           summary={runSummary}
           stageId={save.selectedStage}
           vehicleId={save.selectedVehicle}
-          driverName={save.driverName}
           isTouchDevice={isTouchDevice}
           readyQuestsCount={readyQuestsCount}
           completedQuests={runCompletedQuests}
           readyTrophiesCount={readyTrophiesCount}
           unlockedTrophies={runUnlockedTrophies}
           relayEndpointAvailable={relayStatus.relayEndpointAvailable}
-          channelUrl={relayStatus.channelUrl}
+          relayConfigured={relayStatus.configured}
           onResume={handleResume}
           onRestart={handleStartRun}
           onOpenGarage={() => setGarageOpen(true)}

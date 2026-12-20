@@ -1,11 +1,7 @@
 import React from 'react';
-import { Send, SlidersHorizontal, Trophy } from 'lucide-react';
+import { Send, Share2, SlidersHorizontal, Trophy } from 'lucide-react';
 import { STAGES, VEHICLES } from '../game/catalog';
-import {
-  buildTelegramShareUrl,
-  copyScoreSummary,
-  ScoreSubmissionResult,
-} from '../game/telegramLeaderboard';
+import { ScoreSubmissionResult } from '../game/telegramLeaderboard';
 import {
   AchievementSpec,
   DailyQuestSpec,
@@ -20,14 +16,13 @@ interface EndModalProps {
   summary: RunSummary | null;
   stageId: StageId;
   vehicleId: VehicleId;
-  driverName: string;
   isTouchDevice: boolean;
   readyQuestsCount: number;
   completedQuests: DailyQuestSpec[];
   readyTrophiesCount: number;
   unlockedTrophies: AchievementSpec[];
   relayEndpointAvailable: boolean;
-  channelUrl: string | null;
+  relayConfigured: boolean;
   onResume: () => void;
   onRestart: () => void;
   onOpenGarage: () => void;
@@ -46,14 +41,13 @@ export const EndModal: React.FC<EndModalProps> = ({
   summary,
   stageId,
   vehicleId,
-  driverName,
   isTouchDevice,
   readyQuestsCount,
   completedQuests,
   readyTrophiesCount,
   unlockedTrophies,
   relayEndpointAvailable,
-  channelUrl,
+  relayConfigured,
   onResume,
   onRestart,
   onOpenGarage,
@@ -67,18 +61,7 @@ export const EndModal: React.FC<EndModalProps> = ({
   onBackToTitle,
 }) => {
   const isGameOver = mode === 'GAME_OVER' && summary !== null;
-  const sharePayload = summary
-    ? {
-        driverName,
-        stageId: summary.stageId,
-        vehicleId: summary.vehicleId,
-        distance: summary.distance,
-        flips: summary.flips,
-        maxCombo: summary.maxCombo,
-        isNewRecord: summary.isNewRecord,
-      }
-    : null;
-  const telegramShareUrl = sharePayload ? buildTelegramShareUrl(sharePayload, channelUrl) : '#';
+  const canDirectPost = relayEndpointAvailable && relayConfigured;
 
   return (
     <div
@@ -192,43 +175,42 @@ export const EndModal: React.FC<EndModalProps> = ({
                 </button>
               )}
               {summary.distance >= 10 && (
-                relayEndpointAvailable ? (
-                  <button
-                    type="button"
-                    disabled={postingScore || Boolean(scorePostResult?.ok)}
-                    onClick={onPostRunScore}
-                    className={`flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
-                      scorePostResult?.ok
-                        ? 'border-emerald-500/60 bg-emerald-950/50 text-emerald-200'
-                        : 'border-sky-500/50 bg-sky-950/50 text-sky-200 hover:bg-sky-900/60 disabled:opacity-60'
-                    }`}
-                  >
+                <button
+                  type="button"
+                  disabled={postingScore || (canDirectPost && Boolean(scorePostResult?.ok))}
+                  onClick={onPostRunScore}
+                  className={`flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                    scorePostResult?.ok
+                      ? 'border-emerald-500/60 bg-emerald-950/50 text-emerald-200'
+                      : 'border-sky-500/50 bg-sky-950/50 text-sky-200 hover:bg-sky-900/60 disabled:opacity-60'
+                  }`}
+                >
+                  {canDirectPost ? (
                     <Send className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                    <span>
-                      {postingScore
+                  ) : (
+                    <Share2 className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                  )}
+                  <span>
+                    {canDirectPost
+                      ? postingScore
                         ? 'Posting to Channel...'
                         : scorePostResult?.ok
-                        ? 'Posted to Channel!'
-                        : 'Post Score to Channel'}
-                    </span>
-                  </button>
-                ) : (
-                  <a
-                    href={telegramShareUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => {
-                      if (sharePayload) void copyScoreSummary(sharePayload, channelUrl);
-                    }}
-                    className="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-500/50 bg-sky-950/50 px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-sky-200 transition-colors hover:bg-sky-900/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-                  >
-                    <Send className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                    <span>Share via Telegram</span>
-                  </a>
-                )
+                          ? 'Posted to Channel!'
+                          : 'Post Score to Channel'
+                      : postingScore
+                        ? 'Sharing Score...'
+                        : scorePostResult?.ok
+                          ? 'Score Shared!'
+                          : 'Share Score Card'}
+                  </span>
+                </button>
               )}
-              {scorePostResult && !scorePostResult.ok && (
-                <p className="text-center text-[11px] font-medium text-amber-300">
+              {scorePostResult && (!scorePostResult.ok || !canDirectPost) && (
+                <p
+                  className={`text-center text-[11px] font-medium ${
+                    scorePostResult.ok ? 'text-emerald-300' : 'text-amber-300'
+                  }`}
+                >
                   {scorePostResult.message}
                 </p>
               )}

@@ -34,6 +34,51 @@ const VEHICLE_NAMES = {
   f1: 'Apex F1',
 };
 
+function sanitizeTelegramChannelUrl(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      parsed.protocol === 'https:' &&
+      (host === 't.me' || host === 'telegram.me' || host === 'telegram.dog') &&
+      parsed.pathname.length > 1
+    ) {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function normalizeChatId(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  const asUrl = sanitizeTelegramChannelUrl(trimmed);
+  if (asUrl) {
+    const slug = new URL(asUrl).pathname.replace(/^\/+|\/+$/g, '');
+    if (/^[a-zA-Z0-9_]{4,32}$/.test(slug)) {
+      return `@${slug}`;
+    }
+  }
+  if (/^[a-zA-Z][a-zA-Z0-9_]{3,31}$/.test(trimmed)) {
+    return `@${trimmed}`;
+  }
+  return trimmed;
+}
+
+function deriveChannelUrlFromChatId(chatId) {
+  if (!chatId) return null;
+  const trimmed = chatId.trim();
+  if (/^@[a-zA-Z0-9_]{4,32}$/.test(trimmed)) {
+    return `https://t.me/${trimmed.slice(1)}`;
+  }
+  return null;
+}
+
 function escapeHtml(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -65,15 +110,19 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
+    const token = String(env.TELEGRAM_BOT_TOKEN || '').trim();
+    const rawChannelUrl = env.TELEGRAM_CHANNEL_URL || env.VITE_TELEGRAM_CHANNEL_URL || '';
+    const chatId = normalizeChatId(env.TELEGRAM_CHAT_ID) || normalizeChatId(rawChannelUrl);
+    const channelUrl =
+      sanitizeTelegramChannelUrl(rawChannelUrl) || deriveChannelUrlFromChatId(chatId);
+
     if (request.method === 'GET' && url.pathname === '/api/telegram-status') {
-      const configured = Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
-      const rawUrl = env.TELEGRAM_CHANNEL_URL || '';
-      const channelUrl = rawUrl.startsWith('https://t.me/') ? rawUrl : null;
+      const configured = Boolean(token && chatId);
       return Response.json({ configured, channelUrl }, { headers: corsHeaders });
     }
 
     if (request.method === 'POST' && url.pathname === '/api/submit-score') {
-      if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
+      if (!token || !chatId) {
         return Response.json({ ok: false, reason: 'not_configured' }, { status: 503, headers: corsHeaders });
       }
 
@@ -124,24 +173,37 @@ export default {
         `🔥 Stunts: <b>${escapeHtml(stuntDetails)}</b>`,
       ].join('\n');
 
-      const tgRes = await fetch(
-        `https://api.telegram.org/bot${encodeURIComponent(env.TELEGRAM_BOT_TOKEN)}/sendMessage`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: env.TELEGRAM_CHAT_ID,
-            text: messageHtml,
-            parse_mode: 'HTML',
-            disable_web_page_preview: true,
-          }),
-        }
-      );
+      try {
+        const tgRes = await fetch(
+          `https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: chatId,
+              text: messageHtml,
+              parse_mode: 'HTML',
+              disable_web_page_preview: true,
+            }),
+            signal: AbortSignal.timeout(8000),
+          }
+        );
 
-      if (!tgRes.ok) {
+        const data = await tgRes.json().catch(() => ({}));
+        if (!tgRes.ok || !data.ok) {
+          return Response.json(
+            {
+              ok: false,
+              reason: 'relay_error',
+              errorCode: typeof data.error_code === 'number' ? data.error_code : tgRes.status,
+            },
+            { status: 502, headers: corsHeaders }
+          );
+        }
+        return Response.json({ ok: true }, { headers: corsHeaders });
+      } catch {
         return Response.json({ ok: false, reason: 'relay_error' }, { status: 502, headers: corsHeaders });
       }
-      return Response.json({ ok: true }, { headers: corsHeaders });
     }
 
     return Response.json({ ok: false, reason: 'not_found' }, { status: 404, headers: corsHeaders });
