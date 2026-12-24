@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Gift, Lock, Target, Wrench, X } from 'lucide-react';
+import { ArrowLeft, Check, Gift, Lock, Target, Wrench, X } from 'lucide-react';
 import { DAILY_REWARDS, DailyRewardStatus } from '../game/dailyRewards';
 import { HydratedDailyQuest } from '../game/quests';
 import { DailyQuestSpec, DailyRewardSpec, SaveData } from '../game/types';
@@ -18,6 +18,7 @@ interface DailyRewardModalProps {
   onClose: () => void;
   onOpenGarage: () => void;
   onStartDrive: () => void;
+  backLabel?: string;
 }
 
 export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
@@ -32,6 +33,7 @@ export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
   onClose,
   onOpenGarage,
   onStartDrive,
+  backLabel,
 }) => {
   const [tab, setTab] = useState<DailyModalTab>(initialTab);
 
@@ -59,7 +61,18 @@ export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
       <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-slate-800 px-3.5 py-1.5 sm:px-5 sm:py-2.5 short:py-1.5">
-          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            {backLabel && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={backLabel}
+                className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-950/80 px-2 text-xs font-bold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                <span className="hidden min-[440px]:inline">Back</span>
+              </button>
+            )}
             <h2 className="font-display text-lg sm:text-2xl short:text-lg font-extrabold tracking-wide text-white whitespace-nowrap">
               {tab === 'quests' ? 'Daily Quests' : 'Daily Rewards'}
             </h2>

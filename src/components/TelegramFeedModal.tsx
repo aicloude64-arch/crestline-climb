@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, ExternalLink, Ghost, Send, Share2, Trophy, User, X } from 'lucide-react';
+import { ArrowLeft, Copy, ExternalLink, Ghost, Send, Share2, Trophy, User, X } from 'lucide-react';
 import { STAGE_ORDER, STAGES, VEHICLES } from '../game/catalog';
 import { loadGhost } from '../game/ghost';
 import { sanitizeDriverName } from '../game/storage';
@@ -26,6 +26,7 @@ interface TelegramFeedModalProps {
   onPostBestScore: (stageId: StageId) => Promise<ScoreSubmissionResult>;
   onClose: () => void;
   onStartDrive: (stageId: StageId) => void;
+  backLabel?: string;
 }
 
 export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
@@ -42,6 +43,7 @@ export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
   onPostBestScore,
   onClose,
   onStartDrive,
+  backLabel,
 }) => {
   const [stageId, setStageId] = useState<StageId>(initialStageId);
   const [draftName, setDraftName] = useState<string>(driverName);
@@ -115,6 +117,17 @@ export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
         {/* Pinned Slim Header */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 px-3.5 py-2 sm:px-5 sm:py-2.5 short:py-1.5">
           <div className="flex items-center gap-2 min-w-0">
+            {backLabel && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={backLabel}
+                className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-950/80 px-2 text-xs font-bold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                <span className="hidden min-[440px]:inline">Back</span>
+              </button>
+            )}
             <Send className="h-4 w-4 sm:h-5 sm:w-5 text-sky-400 shrink-0" aria-hidden="true" />
             <h2 className="font-display text-lg sm:text-2xl short:text-lg font-extrabold tracking-wide text-white whitespace-nowrap truncate">
               Public Score Channel

@@ -2,13 +2,7 @@ import { Capacitor, SystemBars } from '@capacitor/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Download,
-  Gift,
-  Send,
-  SlidersHorizontal,
-  Target,
-  Trophy,
-  Volume2,
-  VolumeX,
+  Settings,
   WifiOff,
   Wrench,
 } from 'lucide-react';
@@ -18,6 +12,7 @@ import { EndModal } from './components/EndModal';
 import { GarageModal } from './components/GarageModal';
 import { HudOverlay } from './components/HudOverlay';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { SettingsHubModal } from './components/SettingsHubModal';
 import { TelegramFeedModal } from './components/TelegramFeedModal';
 import { TitleLockup } from './components/TitleLockup';
 import { TrophyRoomModal } from './components/TrophyRoomModal';
@@ -138,6 +133,8 @@ export default function App() {
   const [dailyOpen, setDailyOpen] = useState(false);
   const [trophyOpen, setTrophyOpen] = useState(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [returnToSettings, setReturnToSettings] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [updateChecking, setUpdateChecking] = useState(false);
@@ -212,6 +209,8 @@ export default function App() {
   const dailyOpenRef = useRef(false);
   const trophyOpenRef = useRef(false);
   const leaderboardOpenRef = useRef(false);
+  const settingsOpenRef = useRef(false);
+  const returnToSettingsRef = useRef(false);
   const audioOpenRef = useRef(false);
   const updateOpenRef = useRef(false);
   const saveRef = useRef(save);
@@ -232,6 +231,12 @@ export default function App() {
   useEffect(() => {
     leaderboardOpenRef.current = leaderboardOpen;
   }, [leaderboardOpen]);
+  useEffect(() => {
+    settingsOpenRef.current = settingsOpen;
+  }, [settingsOpen]);
+  useEffect(() => {
+    returnToSettingsRef.current = returnToSettings;
+  }, [returnToSettings]);
   useEffect(() => {
     audioOpenRef.current = audioOpen;
   }, [audioOpen]);
@@ -479,6 +484,8 @@ export default function App() {
     setDailyOpen(false);
     setTrophyOpen(false);
     setLeaderboardOpen(false);
+    setSettingsOpen(false);
+    setReturnToSettings(false);
     setAudioOpen(false);
     setUpdateOpen(false);
     setJustClaimedLogin(null);
@@ -526,6 +533,8 @@ export default function App() {
     clearHeldInputs();
     setTrophyOpen(false);
     setLeaderboardOpen(false);
+    setSettingsOpen(false);
+    setReturnToSettings(false);
     setAudioOpen(false);
     setUpdateOpen(false);
     setGameState('PLAYING');
@@ -541,6 +550,8 @@ export default function App() {
     setDailyOpen(false);
     setTrophyOpen(false);
     setLeaderboardOpen(false);
+    setSettingsOpen(false);
+    setReturnToSettings(false);
     setAudioOpen(false);
     setUpdateOpen(false);
     setJustClaimedLogin(null);
@@ -620,11 +631,13 @@ export default function App() {
     setPostingScore(false);
   }, [relayStatus.configured, relayStatus.relayEndpointAvailable, runSummary]);
 
-  const handleOpenDailyHub = useCallback((initialTab: DailyModalTab) => {
+  const handleOpenDailyHub = useCallback((initialTab: DailyModalTab, fromSettings = false) => {
     setTodayKey(getLocalDateKey());
     setJustClaimedLogin(null);
     setJustClaimedQuest(null);
     setDailyTab(initialTab);
+    setReturnToSettings(fromSettings);
+    if (fromSettings) setSettingsOpen(false);
     setDailyOpen(true);
   }, []);
 
@@ -651,9 +664,58 @@ export default function App() {
     [save]
   );
 
-  const handleOpenTrophies = useCallback(() => {
+  const handleOpenTrophies = useCallback((fromSettings = false) => {
     setJustClaimedTrophy(null);
+    setReturnToSettings(fromSettings);
+    if (fromSettings) setSettingsOpen(false);
     setTrophyOpen(true);
+  }, []);
+
+  const handleOpenAudio = useCallback((fromSettings = false) => {
+    setReturnToSettings(fromSettings);
+    if (fromSettings) setSettingsOpen(false);
+    setAudioOpen(true);
+  }, []);
+
+  const handleOpenLeaderboard = useCallback((fromSettings = false) => {
+    setReturnToSettings(fromSettings);
+    if (fromSettings) setSettingsOpen(false);
+    setLeaderboardOpen(true);
+  }, []);
+
+  const handleCloseLeaderboard = useCallback(() => {
+    setLeaderboardOpen(false);
+    if (returnToSettingsRef.current) {
+      setReturnToSettings(false);
+      setSettingsOpen(true);
+    }
+  }, []);
+
+  const handleCloseAudio = useCallback(() => {
+    setAudioOpen(false);
+    if (returnToSettingsRef.current) {
+      setReturnToSettings(false);
+      setSettingsOpen(true);
+    }
+  }, []);
+
+  const handleCloseDaily = useCallback(() => {
+    setDailyOpen(false);
+    setJustClaimedLogin(null);
+    setJustClaimedQuest(null);
+    if (returnToSettingsRef.current) {
+      setReturnToSettings(false);
+      setSettingsOpen(true);
+    }
+  }, []);
+
+  const handleCloseTrophy = useCallback(() => {
+    setTrophyOpen(false);
+    setJustClaimedTrophy(null);
+    if (returnToSettingsRef.current) {
+      setReturnToSettings(false);
+      setSettingsOpen(true);
+    }
   }, []);
 
   const handleClaimTrophy = useCallback(
@@ -681,16 +743,15 @@ export default function App() {
         if (updateOpenRef.current) {
           setUpdateOpen(false);
         } else if (leaderboardOpenRef.current) {
-          setLeaderboardOpen(false);
+          handleCloseLeaderboard();
         } else if (audioOpenRef.current) {
-          setAudioOpen(false);
+          handleCloseAudio();
         } else if (trophyOpenRef.current) {
-          setTrophyOpen(false);
-          setJustClaimedTrophy(null);
+          handleCloseTrophy();
         } else if (dailyOpenRef.current) {
-          setDailyOpen(false);
-          setJustClaimedLogin(null);
-          setJustClaimedQuest(null);
+          handleCloseDaily();
+        } else if (settingsOpenRef.current) {
+          setSettingsOpen(false);
         } else if (garageOpenRef.current) {
           setGarageOpen(false);
         } else if (gameStateRef.current === 'PLAYING') {
@@ -706,6 +767,7 @@ export default function App() {
         dailyOpenRef.current ||
         trophyOpenRef.current ||
         leaderboardOpenRef.current ||
+        settingsOpenRef.current ||
         audioOpenRef.current ||
         updateOpenRef.current
       ) {
@@ -792,7 +854,18 @@ export default function App() {
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [clearHeldInputs, handlePause, handleResume, handleStartRun, handleToggleMute, syncEngineInputs]);
+  }, [
+    clearHeldInputs,
+    handleCloseAudio,
+    handleCloseDaily,
+    handleCloseLeaderboard,
+    handleCloseTrophy,
+    handlePause,
+    handleResume,
+    handleStartRun,
+    handleToggleMute,
+    syncEngineInputs,
+  ]);
 
   // Garage mutations
   const handleSelectVehicle = (id: VehicleId) => {
@@ -942,15 +1015,24 @@ export default function App() {
   const dailyStatus = getDailyRewardStatus(save.dailyReward, todayKey);
   const dailyQuests = getHydratedDailyQuests(save.dailyQuests, todayKey);
   const readyQuestsCount = getReadyQuestsCount(save.dailyQuests, todayKey);
+  const completedQuestsCount = dailyQuests.filter((q) => q.completed).length;
   const achievements = getHydratedAchievements(save);
   const readyTrophiesCount = getReadyAchievementsCount(save);
   const unlockedTrophiesCount = getUnlockedAchievementsCount(save);
+  const totalSettingsReadyCount =
+    readyQuestsCount + (dailyStatus.canClaimToday ? 1 : 0) + readyTrophiesCount;
 
   const showNativeUpdateReady =
     Capacitor.isNativePlatform() && Boolean(updateResult?.updateAvailable);
 
   const anyModalOpen =
-    garageOpen || dailyOpen || trophyOpen || leaderboardOpen || audioOpen || updateOpen;
+    garageOpen ||
+    dailyOpen ||
+    trophyOpen ||
+    leaderboardOpen ||
+    settingsOpen ||
+    audioOpen ||
+    updateOpen;
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-slate-950 select-none">
@@ -971,7 +1053,7 @@ export default function App() {
           }}
         >
           <div className="relative flex flex-col gap-1.5 short:gap-1">
-            {/* Top-right Updates, Audio & Mute */}
+            {/* Top-right Install & Gear Settings Hub */}
             <div className="pointer-events-auto absolute right-0 top-0 z-10 flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
@@ -993,24 +1075,36 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setAudioOpen(true)}
-                aria-label="Audio and drive settings"
-                className="flex h-9 sm:h-11 short:h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-950/90 px-2.5 sm:px-3 text-xs sm:text-sm short:text-xs font-bold text-slate-100 shadow-lg transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                onClick={() => setSettingsOpen(true)}
+                aria-label={
+                  totalSettingsReadyCount > 0
+                    ? `Settings and rewards (${totalSettingsReadyCount} ready to claim)`
+                    : 'Settings and rewards'
+                }
+                className={`relative flex h-9 w-9 sm:h-11 sm:w-11 short:h-9 short:w-9 shrink-0 items-center justify-center rounded-xl border shadow-lg transition-all duration-150 hover:scale-[1.04] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                  totalSettingsReadyCount > 0
+                    ? 'border-emerald-400/90 bg-emerald-950/90 text-emerald-200 hover:bg-emerald-900'
+                    : 'border-slate-700 bg-slate-950/90 text-slate-100 hover:border-amber-400/70 hover:bg-slate-800'
+                }`}
               >
-                <SlidersHorizontal className="h-4 w-4 text-amber-400" aria-hidden="true" />
-                <span className="hidden min-[520px]:inline">Audio</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleToggleMute}
-                aria-label={save.muted ? 'Unmute audio' : 'Mute audio'}
-                className="flex h-9 w-9 sm:h-11 sm:w-11 short:h-9 short:w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/90 text-slate-100 shadow-lg transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-              >
-                {save.muted ? <VolumeX className="h-5 w-5 text-slate-400" /> : <Volume2 className="h-5 w-5" />}
+                <Settings
+                  className={`h-5 w-5 transition-transform duration-300 hover:rotate-45 ${
+                    totalSettingsReadyCount > 0 ? 'text-emerald-300' : 'text-amber-400'
+                  }`}
+                  aria-hidden="true"
+                />
+                {totalSettingsReadyCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-slate-950 bg-emerald-400 px-1 font-mono text-[10px] font-extrabold text-slate-950 shadow"
+                  >
+                    {totalSettingsReadyCount}
+                  </span>
+                )}
               </button>
             </div>
 
-            <div className="pointer-events-auto max-w-4xl pr-32 min-[520px]:pr-[17rem]">
+            <div className="pointer-events-auto max-w-4xl pr-24 min-[520px]:pr-48">
               <TitleLockup />
 
               <div className="mt-2 sm:mt-3 short:mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm short:text-xs font-semibold text-white drop-shadow-[0_2px_4px_rgba(2,6,23,0.85)]">
@@ -1042,56 +1136,6 @@ export default function App() {
                 >
                   <Wrench className="h-4 w-4 text-amber-400" />
                   <span>Garage & Stages</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLeaderboardOpen(true)}
-                  className="flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 rounded-xl border border-slate-700 bg-slate-950/90 px-3.5 py-2 sm:px-4 sm:py-2.5 short:px-3 short:py-1.5 text-xs sm:text-sm short:text-xs font-bold text-slate-100 shadow-lg transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-                >
-                  <Send className="h-4 w-4 text-sky-400" aria-hidden="true" />
-                  <span>Score Channel</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenDailyHub('quests')}
-                  className={`flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 rounded-xl border px-3.5 py-2 sm:px-4 sm:py-2.5 short:px-3 short:py-1.5 text-xs sm:text-sm short:text-xs font-bold shadow-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                    readyQuestsCount > 0
-                      ? 'border-emerald-400 bg-emerald-950/90 text-emerald-200 hover:bg-emerald-900'
-                      : 'border-slate-700 bg-slate-950/90 text-slate-200 hover:bg-slate-800'
-                  }`}
-                >
-                  <Target className={`h-4 w-4 ${readyQuestsCount > 0 ? 'text-emerald-300' : 'text-amber-400'}`} />
-                  <span>
-                    {readyQuestsCount > 0 ? `Quests · ${readyQuestsCount} Ready` : 'Daily Quests'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenDailyHub('login')}
-                  className={`flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 rounded-xl border px-3.5 py-2 sm:px-4 sm:py-2.5 short:px-3 short:py-1.5 text-xs sm:text-sm short:text-xs font-bold shadow-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                    dailyStatus.canClaimToday
-                      ? 'border-emerald-400 bg-emerald-950/90 text-emerald-200 hover:bg-emerald-900'
-                      : 'border-slate-700 bg-slate-950/90 text-slate-200 hover:bg-slate-800'
-                  }`}
-                >
-                  <Gift className={`h-4 w-4 ${dailyStatus.canClaimToday ? 'text-emerald-300' : 'text-amber-400'}`} />
-                  <span>{dailyStatus.canClaimToday ? 'Daily Login · Ready' : 'Daily Login'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOpenTrophies}
-                  className={`flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 rounded-xl border px-3.5 py-2 sm:px-4 sm:py-2.5 short:px-3 short:py-1.5 text-xs sm:text-sm short:text-xs font-bold shadow-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                    readyTrophiesCount > 0
-                      ? 'border-emerald-400 bg-emerald-950/90 text-emerald-200 hover:bg-emerald-900'
-                      : 'border-slate-700 bg-slate-950/90 text-slate-200 hover:bg-slate-800'
-                  }`}
-                >
-                  <Trophy className={`h-4 w-4 ${readyTrophiesCount > 0 ? 'text-emerald-300' : 'text-amber-400'}`} />
-                  <span className="tabular-nums">
-                    {readyTrophiesCount > 0
-                      ? `Trophies · ${readyTrophiesCount} Ready`
-                      : `Trophies · ${unlockedTrophiesCount}/${achievements.length}`}
-                  </span>
                 </button>
                 <PWAInstallButton />
               </div>
@@ -1156,13 +1200,13 @@ export default function App() {
           onResume={handleResume}
           onRestart={handleStartRun}
           onOpenGarage={() => setGarageOpen(true)}
-          onOpenQuests={() => handleOpenDailyHub('quests')}
-          onOpenTrophies={handleOpenTrophies}
-          onOpenChannel={() => setLeaderboardOpen(true)}
+          onOpenQuests={() => handleOpenDailyHub('quests', false)}
+          onOpenTrophies={() => handleOpenTrophies(false)}
+          onOpenChannel={() => handleOpenLeaderboard(false)}
           onPostRunScore={() => void handlePostCurrentRun()}
           postingScore={postingScore}
           scorePostResult={scorePostResult}
-          onOpenAudio={() => setAudioOpen(true)}
+          onOpenAudio={() => handleOpenAudio(false)}
           onBackToTitle={handleBackToTitle}
         />
       )}
@@ -1198,8 +1242,32 @@ export default function App() {
           onToggleAutoPost={handleToggleAutoPost}
           onToggleGhost={handleToggleGhost}
           onPostBestScore={handlePostBestScore}
-          onClose={() => setLeaderboardOpen(false)}
+          backLabel={returnToSettings ? 'Back to settings' : undefined}
+          onClose={handleCloseLeaderboard}
           onStartDrive={handleStartStageRun}
+        />
+      )}
+
+      {/* GEAR SETTINGS & REWARDS HUB MODAL */}
+      {settingsOpen && (
+        <SettingsHubModal
+          coins={save.coins}
+          muted={save.muted}
+          readyQuestsCount={readyQuestsCount}
+          completedQuestsCount={completedQuestsCount}
+          totalQuestsCount={dailyQuests.length}
+          loginStatus={dailyStatus}
+          readyTrophiesCount={readyTrophiesCount}
+          unlockedTrophiesCount={unlockedTrophiesCount}
+          totalTrophiesCount={achievements.length}
+          scoreChannelLive={relayStatus.relayEndpointAvailable && relayStatus.configured}
+          onToggleMute={handleToggleMute}
+          onOpenAudio={() => handleOpenAudio(true)}
+          onOpenQuests={() => handleOpenDailyHub('quests', true)}
+          onOpenDailyLogin={() => handleOpenDailyHub('login', true)}
+          onOpenTrophies={() => handleOpenTrophies(true)}
+          onOpenScoreChannel={() => handleOpenLeaderboard(true)}
+          onBack={() => setSettingsOpen(false)}
         />
       )}
 
@@ -1214,13 +1282,11 @@ export default function App() {
           justClaimedQuest={justClaimedQuest}
           onClaimLogin={handleClaimDailyReward}
           onClaimQuest={handleClaimQuest}
-          onClose={() => {
-            setDailyOpen(false);
-            setJustClaimedLogin(null);
-            setJustClaimedQuest(null);
-          }}
+          backLabel={returnToSettings ? 'Back to settings' : undefined}
+          onClose={handleCloseDaily}
           onOpenGarage={() => {
             setDailyOpen(false);
+            setReturnToSettings(false);
             setJustClaimedLogin(null);
             setJustClaimedQuest(null);
             setGarageOpen(true);
@@ -1238,14 +1304,13 @@ export default function App() {
           onClaim={handleClaimTrophy}
           onOpenGarage={() => {
             setTrophyOpen(false);
+            setReturnToSettings(false);
             setJustClaimedTrophy(null);
             setGarageOpen(true);
           }}
           onStartDrive={handleStartRun}
-          onClose={() => {
-            setTrophyOpen(false);
-            setJustClaimedTrophy(null);
-          }}
+          backLabel={returnToSettings ? 'Back to settings' : undefined}
+          onClose={handleCloseTrophy}
         />
       )}
 
@@ -1265,7 +1330,8 @@ export default function App() {
           onPreviewSuspension={() => soundRef.current?.playSuspensionSqueak(0.75, true)}
           onPreviewCoin={() => soundRef.current?.playCoin()}
           onPreviewMusic={() => soundRef.current?.playMusicPreview()}
-          onClose={() => setAudioOpen(false)}
+          backLabel={returnToSettings ? 'Back to settings' : undefined}
+          onClose={handleCloseAudio}
         />
       )}
 

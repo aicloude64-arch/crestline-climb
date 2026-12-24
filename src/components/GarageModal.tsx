@@ -272,11 +272,20 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                         ) : null}
                       </div>
 
-                      <div className="flex w-full justify-center py-0.5">
+                      <div
+                        className="relative flex w-full items-center justify-center overflow-hidden rounded-lg border border-slate-800/80 py-1.5"
+                        style={{
+                          background: selected
+                            ? `radial-gradient(ellipse 80% 65% at 50% 30%, ${paint.primaryColor}30 0%, rgba(15,23,42,0.92) 65%, rgba(2,6,23,0.98) 100%)`
+                            : 'radial-gradient(ellipse 80% 65% at 50% 30%, rgba(148,163,184,0.14) 0%, rgba(15,23,42,0.9) 65%, rgba(2,6,23,0.98) 100%)',
+                        }}
+                      >
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-slate-950/90 to-transparent" aria-hidden="true" />
+                        <div className="pointer-events-none absolute inset-x-3 bottom-2 h-px bg-gradient-to-r from-transparent via-slate-600/50 to-transparent" aria-hidden="true" />
                         <VehiclePreview
                           vehicleId={vid}
                           customization={paint}
-                          className="h-12 w-24 sm:h-14 sm:w-28"
+                          className="relative z-10 h-14 w-28 sm:h-16 sm:w-32 drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]"
                         />
                       </div>
 
@@ -388,13 +397,28 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                   </button>
                 </div>
 
-                <div className="relative flex flex-col items-center justify-center rounded-xl border border-slate-800/80 bg-gradient-to-b from-slate-900 to-slate-950 py-2.5 px-2 overflow-hidden">
+                <div
+                  className="relative flex flex-col items-center justify-center rounded-xl border border-slate-700/80 py-3.5 px-2 overflow-hidden"
+                  style={{
+                    background: `radial-gradient(ellipse 75% 70% at 50% 18%, ${activePaint.primaryColor}38 0%, rgba(15,23,42,0.92) 58%, rgba(2,6,23,0.98) 100%)`,
+                  }}
+                >
+                  {/* Overhead showroom spotlight cone */}
+                  <div
+                    className="pointer-events-none absolute -top-4 left-1/2 h-24 w-44 -translate-x-1/2 opacity-40 blur-xl"
+                    style={{
+                      background: `radial-gradient(ellipse at center, #F8FAFC 0%, ${activePaint.primaryColor} 55%, transparent 80%)`,
+                    }}
+                    aria-hidden="true"
+                  />
+                  {/* Showroom floor plane reflection line */}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-slate-950 via-slate-900/50 to-transparent" aria-hidden="true" />
+                  <div className="pointer-events-none absolute inset-x-4 bottom-3 h-px bg-gradient-to-r from-transparent via-amber-400/35 to-transparent" aria-hidden="true" />
                   <VehiclePreview
                     vehicleId={activeVehicle.id}
                     customization={activePaint}
-                    className="h-20 w-40 sm:h-24 sm:w-44 relative z-10 drop-shadow-[0_8px_16px_rgba(0,0,0,0.6)]"
+                    className="h-24 w-44 sm:h-28 sm:w-52 relative z-10 drop-shadow-[0_12px_20px_rgba(0,0,0,0.75)]"
                   />
-                  <div className="mt-1 h-1.5 w-36 rounded-full bg-slate-800/90" aria-hidden="true" />
                 </div>
 
                 {/* Quick unlocked vehicle switcher (clean 2/5-col grid for 10 vehicles) */}
@@ -698,16 +722,60 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                           <circle cx="204" cy="28" r="1.1" fill="#E2E8F0" fillOpacity="0.7" />
                         </svg>
                       )}
-                      <svg viewBox="0 0 240 60" className="absolute bottom-0 left-0 h-11 w-full" preserveAspectRatio="none">
+                      {/* Sun / Moon atmospheric corona */}
+                      <div
+                        className="pointer-events-none absolute right-5 top-2.5 h-10 w-10 rounded-full opacity-90 blur-md"
+                        style={{ backgroundColor: st.sunColor }}
+                        aria-hidden="true"
+                      />
+                      <div
+                        className="pointer-events-none absolute right-7 top-4 h-5 w-5 rounded-full shadow-lg"
+                        style={{
+                          background: `radial-gradient(circle at 35% 35%, #FFFFFF 0%, ${st.sunColor} 80%)`,
+                        }}
+                        aria-hidden="true"
+                      />
+                      {/* Layered atmospheric parallax mountain silhouettes + realistic terrain */}
+                      <svg viewBox="0 0 240 80" className="absolute bottom-0 left-0 h-16 w-full" preserveAspectRatio="none" aria-hidden="true">
+                        {/* Distant ridge */}
                         <path
-                          d="M0 40 Q45 18 95 36 T190 28 T240 38 L240 60 L0 60 Z"
+                          d="M0 44 L28 24 L62 38 L108 16 L154 34 L196 18 L240 36 L240 80 L0 80 Z"
+                          fill={st.ridgeFar}
+                          fillOpacity="0.72"
+                        />
+                        {/* Mid ridge */}
+                        <path
+                          d="M0 52 L42 32 L88 46 L132 28 L178 44 L214 30 L240 46 L240 80 L0 80 Z"
+                          fill={st.ridgeMid}
+                          fillOpacity="0.86"
+                        />
+                        {/* Foreground terrain fill */}
+                        <path
+                          d="M0 58 Q45 36 95 54 T190 46 T240 56 L240 80 L0 80 Z"
                           fill={st.soilTop}
                         />
+                        {/* Sub-surface shadow bevel */}
                         <path
-                          d="M0 40 Q45 18 95 36 T190 28 T240 38"
+                          d="M0 62 Q45 40 95 58 T190 50 T240 60"
+                          fill="none"
+                          stroke="#020617"
+                          strokeOpacity="0.35"
+                          strokeWidth="7"
+                        />
+                        {/* Surface crust */}
+                        <path
+                          d="M0 58 Q45 36 95 54 T190 46 T240 56"
                           fill="none"
                           stroke={st.surfaceColor}
                           strokeWidth="6"
+                        />
+                        {/* Sunlit rim highlight */}
+                        <path
+                          d="M0 55.5 Q45 33.5 95 51.5 T190 43.5 T240 53.5"
+                          fill="none"
+                          stroke={st.surfaceHighlight}
+                          strokeOpacity="0.9"
+                          strokeWidth="1.6"
                         />
                       </svg>
                     </div>
