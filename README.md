@@ -1,4 +1,4 @@
-# Crestline Climb (v1.2.0) — 2D Off-Road Hill Climbing Game (Web, Desktop, iOS & Android APK)
+# Crestline Climb (v1.2.0) — 2D Off-Road Climbing Game (Web, Desktop, iOS & Android APK)
 
 **Crestline Climb** is a cross-platform 2D physics off-road hill-climbing racing game built as an installable **Progressive Web App (PWA)** and **Android APK**. Playable with **multi-touch pedals**, **keyboard**, or **mouse** across **Android, iPhone/iPad, Windows, Mac, Linux, and Chromebooks**—featuring **10 physics vehicles**, **6 dynamic biomes**, **Day–Night headlights**, **Ghost Replay racing**, a **Public Telegram Score Channel feed**, **Mud/Spring/Log obstacles**, **Shield & Magnet power-ups**, **Stunt Combos**, **custom Paint & Decals**, **Synth Soundtrack + Haptics**, and full **offline support**.
 
