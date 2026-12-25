@@ -7,8 +7,8 @@
 ## Play & Install on Any Device
 
 ### 1. Android Phone / Tablet (Direct APK + In-App Auto-Updates)
-- **Direct APK Download:** [`CrestlineClimb.apk`](https://github.com/aicloude64-arch/HILL/releases/download/latest/CrestlineClimb.apk)
-- **Releases Page:** [Latest Release on GitHub](https://github.com/aicloude64-arch/HILL/releases/latest)
+- **Direct APK Download:** [`CrestlineClimb.apk`](https://github.com/aicloude64-arch/crestline-climb/releases/download/latest/CrestlineClimb.apk)
+- **Releases Page:** [Latest Release on GitHub](https://github.com/aicloude64-arch/crestline-climb/releases/latest)
 - Open the `.apk` file on your Android device, allow **Install unknown apps** if prompted, and launch **Crestline Climb**.
 - **In-App OTA Auto-Update (`@capgo/capacitor-updater`):** After installing the OTA-ready APK once, future gameplay, stage, and UI patches (`crestline-web-bundle.zip`) download and apply automatically inside the app—without needing to re-download or reinstall `.apk` files (while keeping all coins, unlocks, and custom paint saved).
 - **Phone Landscape & Cutout Ready:** Adapts cleanly to compact Android landscape viewports (`max-height: 460px`), status/navigation bars, and camera cutouts.
@@ -31,6 +31,7 @@
 4. **10 Unlockable Vehicles & Trail Power-Ups:** Collect & tune **Trail Jeep 4×4**, **Mountain Cycle**, **Scrambler Moto**, **Thar 4×4**, **Apex Dune Buggy**, **Crestline Bus**, **Titan Monster**, **Bugatti Hyper**, **Tundra Tank**, and **Apex F1**, and grab rotating **Coin Magnet**, **Roll-Cage Shield** (saving you once from an upside-down crash!), and **Nitro Canister** boosters spaced cleanly every **300m**.
 5. **Upgraded Graphics, Lighting & Showroom:** Features rotating atmospheric sunbeams, volumetric shadowed clouds, aerial ridge mist, dynamic **ground contact AO shadows**, dual-layer LED/halogen **Headlight Beams** with lens flare, mineral rock highlights, realistic rubber tires with brushed **alloy rims & brake calipers**, and paint-tinted radial **Garage showroom cards**.
 6. **Stunt Combos, Haptics & Synth Music:** Chain airtime, wheelies, and flips into a `2x`–`3x` **Stunt Combo Multiplier**, feel optional mobile **Vibration Haptics**, and drive to a procedural **Synth Groove** soundtrack with independent vehicle engine sound profiles and balanced hard coin progression.
+7. **Security & Hardening:** Express server routes are protected with `express-rate-limit` middleware and duplicate-score spam suppression, automated **CodeQL** security analysis runs on every push/PR, and the project includes a clear **Security Policy** and **MIT License**.
 
 ---
 
@@ -159,12 +160,20 @@ Switch to the **Stages** tab to unlock all six tracks, each with unique gravity,
 ### 13. Audio & Feel Settings Panel
 ![Crestline Climb Audio and Feel Settings](docs/screenshots/09-audio-settings.png)
 
-- Fine-tune procedural sound effects and soundtrack independently with sliders and instant **Test** buttons for **Music Groove**, **Engine Roar**, **Suspension Squeaks**, and **Coin Jingles**, plus toggles for **Mobile Haptics** and **Ghost Racer**, one-tap **Mute All**, and **Reset**.
+- Accessible from the **Settings & Rewards** hub (with **Back** navigation) or while paused. Fine-tune procedural sound effects and soundtrack independently with sliders and instant **Test** buttons for **Music Groove**, **Engine Roar**, **Suspension Squeaks**, and **Coin Jingles**, plus toggles for **Mobile Haptics** and **Ghost Racer**, one-tap **Mute All**, and **Reset**.
 
 ---
 
 ### 14. Cross-Platform Install & In-App OTA Updates
 ![Crestline Climb Install and Updates Hub](docs/screenshots/11-install-and-updates.png)
 
-- **Android APK Players (Live In-App Updates):** Checks GitHub Releases on launch, silently downloads and verifies SHA-256 `crestline-web-bundle.zip` patches in the background, and highlights **Update Ready** on the Title Screen so updates apply inside the app on next launch or tap without re-downloading the full APK (falling back to direct APK download only if native plugins change).
+- **Android APK Players (Live In-App Updates):** Checks GitHub Releases (`aicloude64-arch/crestline-climb`) on launch, silently downloads and verifies SHA-256 `crestline-web-bundle.zip` patches in the background, and highlights **Update Ready** on the Title Screen so updates apply inside the app on next launch or tap without re-downloading the full APK (falling back to direct APK download only if native plugins change).
 - **Web, Desktop & iOS Players:** Install straight from the browser for standalone offline play and automatic Service Worker updates, or grab the Android APK anytime from the same hub.
+
+---
+
+## Security & License
+
+- **Security Policy:** See [`SECURITY.md`](SECURITY.md) — please report security issues privately using **Report a vulnerability** under the repository's **Security** tab instead of opening a public issue.
+- **Automated Checks & Protection:** Runs **CodeQL** code scanning (`.github/workflows/codeql.yml`) on every push/PR to `main`, plus `express-rate-limit` protection on Express fallback and API routes (`server.ts`). Bot tokens and API keys stay strictly on the server or Cloudflare Worker—never in client code.
+- **License:** Released under the [MIT License](LICENSE) (`Copyright (c) 2026 ashu-rex-19`).

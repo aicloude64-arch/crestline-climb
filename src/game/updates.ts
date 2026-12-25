@@ -8,16 +8,16 @@ export const CURRENT_APP_BUILD: number =
   typeof __APP_BUILD__ !== 'undefined' ? __APP_BUILD__ : 3;
 
 export const GITHUB_RELEASE_API_URL =
-  'https://api.github.com/repos/aicloude64-arch/HILL/releases/tags/latest';
+  'https://api.github.com/repos/aicloude64-arch/crestline-climb/releases/tags/latest';
 
 export const DIRECT_APK_URL =
-  'https://github.com/aicloude64-arch/HILL/releases/download/latest/CrestlineClimb.apk';
+  'https://github.com/aicloude64-arch/crestline-climb/releases/download/latest/CrestlineClimb.apk';
 
 export const DIRECT_OTA_BUNDLE_URL =
-  'https://github.com/aicloude64-arch/HILL/releases/download/latest/crestline-web-bundle.zip';
+  'https://github.com/aicloude64-arch/crestline-climb/releases/download/latest/crestline-web-bundle.zip';
 
 export const RELEASES_PAGE_URL =
-  'https://github.com/aicloude64-arch/HILL/releases/latest';
+  'https://github.com/aicloude64-arch/crestline-climb/releases/latest';
 
 export interface ReleaseAssetInfo {
   name: string;

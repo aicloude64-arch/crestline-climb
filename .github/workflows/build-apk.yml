@@ -146,7 +146,7 @@ jobs:
               build: Number(process.env.APP_BUILD),
               notes: process.env.COMMIT_MSG || "Bug fixes and new gameplay features.",
               releasedAt: new Date().toISOString(),
-              bundleUrl: "https://github.com/aicloude64-arch/HILL/releases/download/latest/crestline-web-bundle.zip",
+              bundleUrl: "https://github.com/aicloude64-arch/crestline-climb/releases/download/latest/crestline-web-bundle.zip",
               bundleChecksum,
               bundleSizeBytes: bundleBuf.length
             };
