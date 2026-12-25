@@ -40,6 +40,8 @@
 ### 1. Title Screen & Settings / Rewards Hub
 ![Crestline Climb Title Screen](docs/screenshots/01-title-screen.png)
 
+![Crestline Climb Settings and Rewards Hub](docs/screenshots/15-settings-rewards-hub.png)
+
 - Tap **Drive Now** to jump straight onto your active biome, or open **Garage & Stages** to switch vehicles, upgrade stats, paint liveries, and pick stages.
 - Tap the top-right **Settings & Rewards** gear icon (showing an emerald badge whenever rewards are ready to claim) to access the **Speaker** quick toggle, **Audio & Feel**, **Daily Quests**, **Daily Login**, **Trophy Room**, and **Public Score Channel**—each with quick **Back** navigation.
 - Tap **Install / App** in the top bar to install on desktop/iOS/Android or check APK/OTA updates anytime.
