@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import type { NextFunction, Request, Response } from 'express';
 import fs from 'fs';
 import http from 'http';
@@ -134,34 +135,17 @@ function getAllowedCorsOrigin(req: Request): string | null {
   return null;
 }
 
-// Lightweight in-memory rate limiting & duplicate-post suppression
-const ipHits = new Map<string, number[]>();
+// Lightweight duplicate-post suppression (per-IP rate limits handled by express-rate-limit)
 const recentFingerprints = new Map<string, number>();
 
-function isRateLimited(ip: string, fingerprint: string): boolean {
+function isDuplicateSubmission(fingerprint: string): boolean {
   const now = Date.now();
-  const windowMs = 60_000;
-  const maxPerMinute = 8;
-
-  const hits = (ipHits.get(ip) ?? []).filter((ts) => now - ts < windowMs);
-  if (hits.length >= maxPerMinute) {
-    ipHits.set(ip, hits);
-    return true;
-  }
-  hits.push(now);
-  ipHits.set(ip, hits);
-
   const prevFp = recentFingerprints.get(fingerprint);
   if (prevFp && now - prevFp < 90_000) {
     return true;
   }
   recentFingerprints.set(fingerprint, now);
 
-  if (ipHits.size > 500) {
-    for (const [key, list] of ipHits) {
-      if (list.every((ts) => now - ts >= windowMs)) ipHits.delete(key);
-    }
-  }
   if (recentFingerprints.size > 1000) {
     for (const [key, ts] of recentFingerprints) {
       if (now - ts >= 90_000) recentFingerprints.delete(key);
@@ -169,6 +153,33 @@ function isRateLimited(ip: string, fingerprint: string): boolean {
   }
   return false;
 }
+
+const spaLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const statusLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const submitScoreLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 8,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      ok: false,
+      reason: 'rate_limited',
+    });
+  },
+});
 
 async function startServer() {
   const app = express();
@@ -192,7 +203,7 @@ async function startServer() {
     next();
   });
 
-  app.get('/api/telegram-status', (_req: Request, res: Response) => {
+  app.get('/api/telegram-status', statusLimiter, (_req: Request, res: Response) => {
     const { token, chatId, channelUrl } = resolveTelegramConfig();
 
     res.json({
@@ -201,7 +212,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/submit-score', async (req: Request, res: Response) => {
+  app.post('/api/submit-score', submitScoreLimiter, async (req: Request, res: Response) => {
     const { token, chatId } = resolveTelegramConfig();
 
     if (!token || !chatId) {
@@ -251,9 +262,8 @@ async function startServer() {
       return;
     }
 
-    const clientIp = req.ip || 'unknown';
     const fingerprint = `${driverName.toLowerCase()}|${stageId}|${distance}`;
-    if (isRateLimited(clientIp, fingerprint)) {
+    if (isDuplicateSubmission(fingerprint)) {
       res.status(429).json({
         ok: false,
         reason: 'rate_limited',
@@ -319,10 +329,11 @@ async function startServer() {
   const httpServer = http.createServer(app);
 
   if (process.env.NODE_ENV === 'production') {
+    const indexFile = path.join(DIST_DIR, 'index.html');
+    const hasIndexFile = fs.existsSync(indexFile);
     app.use(express.static(DIST_DIR));
-    app.get('*', (_req: Request, res: Response) => {
-      const indexFile = path.join(DIST_DIR, 'index.html');
-      if (fs.existsSync(indexFile)) {
+    app.get('*', spaLimiter, (_req: Request, res: Response) => {
+      if (hasIndexFile) {
         res.sendFile(indexFile);
       } else {
         res.status(404).send('Build output missing');
