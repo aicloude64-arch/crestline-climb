@@ -732,6 +732,17 @@ export default function App() {
   // Keyboard controls + blur safety
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+
+      if (isTyping && e.code !== 'Escape') {
+        return;
+      }
+
       if (e.code === 'KeyM') {
         e.preventDefault();
         handleToggleMute();

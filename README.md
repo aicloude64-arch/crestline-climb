@@ -25,22 +25,23 @@
 
 ## What's New in v1.2.0
 
-1. **Public Telegram Score Channel & Ghost Racer:** Set your custom **Driver Name**, save progress locally offline with zero account login required, race a live translucent **Ghost Replay** of your personal record, and post new stage bests directly to a shared **Public Telegram Channel** where every player can see each other's scores.
-2. **Two New Biomes & Dynamic Trail Obstacles:** Conquer monsoon-drenched **Muddy Jungle** and magma-lit **Volcanic Ridge**, featuring **Deep Mud Pools** (slow drag & mud splashes), **Spring Launch Ramps**, and **flexing Log Bridges**.
-3. **10 Unlockable Vehicles & Trail Power-Ups:** Collect & tune **Trail Jeep 4×4**, **Mountain Cycle**, **Scrambler Moto**, **Thar 4×4**, **Apex Dune Buggy**, **Crestline Bus**, **Titan Monster**, **Bugatti Hyper**, **Tundra Tank**, and **Apex F1**, and grab rotating **Coin Magnet**, **Roll-Cage Shield** (saving you once from an upside-down crash!), and **Nitro Canister** boosters spaced cleanly every **300m**.
-4. **Enhanced Graphics, Sun Rays & Metallic Paint:** Features atmospheric sunbeams, multi-layered ridge depth gradients, textured terrain strata with mineral/grass highlights, metallic-shaded vehicle bodywork, glossy canopies, custom alloy/spoked/F1 wheels, and glowing conical **Headlight Beams** after dusk.
-5. **Stunt Combos, Haptics & Synth Music:** Chain airtime, wheelies, and flips into a `2x`–`3x` **Stunt Combo Multiplier**, feel optional mobile **Vibration Haptics**, and drive to a procedural **Synth Groove** soundtrack with independent vehicle engine sound profiles and balanced hard coin progression.
+1. **Settings & Rewards Hub:** All secondary home controls—**Speaker/Mute** toggle, **Audio & Feel**, **Daily Quests**, **Daily Login**, **Trophy Room**, and **Public Score Channel**—are now neatly organized inside a single top-right **Settings & Rewards** gear menu with claimable reward badges and **Back** navigation on every sub-screen.
+2. **Public Telegram Score Channel & Ghost Racer:** Set your custom **Driver Name**, save progress locally offline with zero account login required, race a live translucent **Ghost Replay** of your personal record, and post new stage bests directly to a shared **Public Telegram Channel** when connected to a bot relay (or share/copy a clean **Score Card** anytime offline or on unlinked APK builds).
+3. **Two New Biomes & Dynamic Trail Obstacles:** Conquer monsoon-drenched **Muddy Jungle** and magma-lit **Volcanic Ridge**, featuring **Deep Mud Pools** (slow drag & mud splashes), **Spring Launch Ramps**, and **flexing Log Bridges**.
+4. **10 Unlockable Vehicles & Trail Power-Ups:** Collect & tune **Trail Jeep 4×4**, **Mountain Cycle**, **Scrambler Moto**, **Thar 4×4**, **Apex Dune Buggy**, **Crestline Bus**, **Titan Monster**, **Bugatti Hyper**, **Tundra Tank**, and **Apex F1**, and grab rotating **Coin Magnet**, **Roll-Cage Shield** (saving you once from an upside-down crash!), and **Nitro Canister** boosters spaced cleanly every **300m**.
+5. **Upgraded Graphics, Lighting & Showroom:** Features rotating atmospheric sunbeams, volumetric shadowed clouds, aerial ridge mist, dynamic **ground contact AO shadows**, dual-layer LED/halogen **Headlight Beams** with lens flare, mineral rock highlights, realistic rubber tires with brushed **alloy rims & brake calipers**, and paint-tinted radial **Garage showroom cards**.
+6. **Stunt Combos, Haptics & Synth Music:** Chain airtime, wheelies, and flips into a `2x`–`3x` **Stunt Combo Multiplier**, feel optional mobile **Vibration Haptics**, and drive to a procedural **Synth Groove** soundtrack with independent vehicle engine sound profiles and balanced hard coin progression.
 
 ---
 
 ## Game Features & Screenshots
 
-### 1. Title Screen & Quick Hub
+### 1. Title Screen & Settings / Rewards Hub
 ![Crestline Climb Title Screen](docs/screenshots/01-title-screen.png)
 
-- Tap **Drive Now** to jump straight onto your active biome.
-- Open **Garage & Stages**, **Score Channel** (Telegram Feed & Ghost), **Daily Quests**, **Daily Login**, or the **Trophy Room** directly from the title screen (green badges indicate claimable rewards).
-- Tap **Install / App** to install on desktop/iOS/Android or check APK updates, adjust sliders & toggles in **Audio**, or mute/unmute anytime.
+- Tap **Drive Now** to jump straight onto your active biome, or open **Garage & Stages** to switch vehicles, upgrade stats, paint liveries, and pick stages.
+- Tap the top-right **Settings & Rewards** gear icon (showing an emerald badge whenever rewards are ready to claim) to access the **Speaker** quick toggle, **Audio & Feel**, **Daily Quests**, **Daily Login**, **Trophy Room**, and **Public Score Channel**—each with quick **Back** navigation.
+- Tap **Install / App** in the top bar to install on desktop/iOS/Android or check APK/OTA updates anytime.
 
 ---
 
@@ -87,21 +88,23 @@ Every biome reacts dynamically with multi-layered parallax weather particles, th
 ### 6. Public Telegram Score Channel & Ghost Racer
 ![Crestline Climb Public Score Channel and Records](docs/screenshots/12-public-telegram-channel.png)
 
-- **Driver Name & Public Channel Feed:** Customize your **Driver Name**, toggle **Auto-Post On/Off**, and share new personal bests or stage records straight to your **Public Telegram Channel** via the built-in Express `/api/submit-score` relay (or optional free Cloudflare Worker in `cloudflare-worker/worker.js` for standalone APK builds).
+- **Driver Name & Public Channel Feed:** Customize your **Driver Name** (keyboard shortcuts like `M` and `P` pause automatically while typing), toggle **Auto-Post On/Off**, and share new personal bests or stage records straight to your **Public Telegram Channel** via the built-in Express `/api/submit-score` relay (or optional free Cloudflare Worker in `cloudflare-worker/worker.js` for standalone APK builds).
+- **Clean Score Card Fallback:** When a standalone APK build is offline or does not have a live bot relay URL linked yet, the game provides one-tap **Share Score Card**, pure-text **Telegram** sharing, and **Copy** buttons without sending channel invite links instead of your score.
 - **100% Free & Offline-First:** All coins, vehicles, upgrades, paint liveries, and career trophies save locally without requiring Firebase or third-party user logins.
 - **Ghost Racer Replay:** Race a translucent silhouette of your personal best run on any biome and toggle Ghost Replay anytime.
 
-**Setting up the Public Telegram Channel:**
+**Setting up the Public Telegram Channel (Web & Standalone Android APK):**
 1. Create a bot via `@BotFather` on Telegram and copy its **Bot Token**.
 2. Create a **Public Telegram Channel** (so all players can view each other's posted scores) and add your bot as an **Administrator**.
 3. Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (e.g. `@your_channel_name`), and `TELEGRAM_CHANNEL_URL` (`https://t.me/your_channel_name`) in your server environment secrets (see `.env.example`). Keep secrets strictly on the server or Cloudflare Worker—never in client code.
+4. For **standalone Android APKs**, deploy `cloudflare-worker/worker.js` to a free Cloudflare Worker with those same 3 secrets, add the public Worker URL as GitHub Actions secret `VITE_SCORE_API_URL`, and re-run the **Build Android APK** workflow so APKs and OTA updates post directly to the channel.
 
 ---
 
 ### 7. Garage — 10 Vehicles & Upgrades (With Free Parts)
 ![Crestline Climb Garage and Vehicle Upgrades](docs/screenshots/02-garage-upgrades.png)
 
-- Unlock and drive ten physics-tuned rides: **Trail Jeep 4×4**, **Mountain Cycle**, **Scrambler Moto**, **Thar 4×4**, **Apex Dune Buggy**, **Crestline Bus**, **Titan Monster**, **Bugatti Hyper**, **Tundra Tank**, and **Apex F1**.
+- Unlock and drive ten physics-tuned rides displayed on paint-tinted **radial showroom cards** with detailed alloy wheels: **Trail Jeep 4×4**, **Mountain Cycle**, **Scrambler Moto**, **Thar 4×4**, **Apex Dune Buggy**, **Crestline Bus**, **Titan Monster**, **Bugatti Hyper**, **Tundra Tank**, and **Apex F1**.
 - Upgrade **Engine**, **Suspension**, **Tires**, and **Fuel Tank** up to Level 5 using earned coins—or install **Free Vehicle Parts** earned from Daily Login streaks and Trophy milestones at zero coin cost.
 
 ---
