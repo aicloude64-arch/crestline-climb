@@ -1,4 +1,5 @@
 import { Capacitor, SystemBars } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Download,
@@ -729,6 +730,48 @@ export default function App() {
     [save]
   );
 
+  // Closes the top popup, or pauses/resumes the run. Returns false if there was nothing to do.
+  const closeTopLayer = useCallback((): boolean => {
+    if (updateOpenRef.current) {
+      setUpdateOpen(false);
+    } else if (leaderboardOpenRef.current) {
+      handleCloseLeaderboard();
+    } else if (audioOpenRef.current) {
+      handleCloseAudio();
+    } else if (trophyOpenRef.current) {
+      handleCloseTrophy();
+    } else if (dailyOpenRef.current) {
+      handleCloseDaily();
+    } else if (settingsOpenRef.current) {
+      setSettingsOpen(false);
+    } else if (garageOpenRef.current) {
+      setGarageOpen(false);
+    } else if (gameStateRef.current === 'PLAYING') {
+      handlePause();
+    } else if (gameStateRef.current === 'PAUSED') {
+      handleResume();
+    } else {
+      return false;
+    }
+    return true;
+  }, [handleCloseLeaderboard, handleCloseAudio, handleCloseTrophy, handleCloseDaily, handlePause, handleResume]);
+
+  // Android hardware back button / back gesture
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('App')) return;
+    const listener = CapacitorApp.addListener('backButton', () => {
+      if (closeTopLayer()) return;
+      if (gameStateRef.current === 'GAME_OVER') {
+        handleBackToTitle();
+      } else {
+        void CapacitorApp.exitApp();
+      }
+    });
+    return () => {
+      void listener.then((handle) => handle.remove());
+    };
+  }, [closeTopLayer, handleBackToTitle]);
+
   // Keyboard controls + blur safety
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -751,25 +794,7 @@ export default function App() {
 
       if (e.code === 'Escape' || e.code === 'KeyP') {
         e.preventDefault();
-        if (updateOpenRef.current) {
-          setUpdateOpen(false);
-        } else if (leaderboardOpenRef.current) {
-          handleCloseLeaderboard();
-        } else if (audioOpenRef.current) {
-          handleCloseAudio();
-        } else if (trophyOpenRef.current) {
-          handleCloseTrophy();
-        } else if (dailyOpenRef.current) {
-          handleCloseDaily();
-        } else if (settingsOpenRef.current) {
-          setSettingsOpen(false);
-        } else if (garageOpenRef.current) {
-          setGarageOpen(false);
-        } else if (gameStateRef.current === 'PLAYING') {
-          handlePause();
-        } else if (gameStateRef.current === 'PAUSED') {
-          handleResume();
-        }
+        closeTopLayer();
         return;
       }
 
@@ -865,7 +890,7 @@ export default function App() {
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [
+  }, [closeTopLayer, 
     clearHeldInputs,
     handleCloseAudio,
     handleCloseDaily,
