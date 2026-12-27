@@ -344,6 +344,7 @@ async function startServer() {
     const vite = await createServer({
       root: ROOT_DIR,
       server: {
+        allowedHosts: true,
         middlewareMode: true,
         ws: { server: httpServer },
         hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },

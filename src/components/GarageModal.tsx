@@ -285,6 +285,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                         <VehiclePreview
                           vehicleId={vid}
                           customization={paint}
+                          stageId={save.selectedStage}
                           className="relative z-10 h-14 w-28 sm:h-16 sm:w-32 drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]"
                         />
                       </div>
@@ -417,6 +418,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                   <VehiclePreview
                     vehicleId={activeVehicle.id}
                     customization={activePaint}
+                    stageId={save.selectedStage}
                     className="h-24 w-44 sm:h-28 sm:w-52 relative z-10 drop-shadow-[0_12px_20px_rgba(0,0,0,0.75)]"
                   />
                 </div>
