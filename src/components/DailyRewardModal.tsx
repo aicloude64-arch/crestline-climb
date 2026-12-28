@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Check, Gift, Lock, Target, Wrench, X } from 'lucide-react';
+import { Check, Gift, Lock, Target, Wrench, X } from 'lucide-react';
 import { DAILY_REWARDS, DailyRewardStatus } from '../game/dailyRewards';
 import { HydratedDailyQuest } from '../game/quests';
 import { DailyQuestSpec, DailyRewardSpec, SaveData } from '../game/types';
@@ -16,7 +16,6 @@ interface DailyRewardModalProps {
   onClaimLogin: () => void;
   onClaimQuest: (questId: string) => void;
   onClose: () => void;
-  onBackToHome: () => void;
   onOpenGarage: () => void;
 }
 
@@ -30,7 +29,6 @@ export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
   onClaimLogin,
   onClaimQuest,
   onClose,
-  onBackToHome,
   onOpenGarage,
 }) => {
   const [tab, setTab] = useState<DailyModalTab>(initialTab);
@@ -113,7 +111,7 @@ export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close daily modal"
-              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white shadow-sm hover:bg-red-500 active:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
             >
               <X className="h-5 w-5" />
             </button>
@@ -275,17 +273,9 @@ export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="whitespace-nowrap shrink-0 rounded-lg border border-slate-700 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  className="whitespace-nowrap shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs sm:text-sm font-bold text-slate-100 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                 >
                   Close
-                </button>
-                <button
-                  type="button"
-                  onClick={onBackToHome}
-                  className="flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-amber-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-                >
-                  <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Back to Home</span>
                 </button>
               </div>
             </>
@@ -323,7 +313,7 @@ export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="whitespace-nowrap shrink-0 rounded-lg border border-slate-700 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  className="whitespace-nowrap shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs sm:text-sm font-bold text-slate-100 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                 >
                   Close
                 </button>
@@ -332,7 +322,7 @@ export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
                   <button
                     type="button"
                     onClick={onClaimLogin}
-                    className="whitespace-nowrap shrink-0 rounded-lg bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 transition-colors hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                    className="whitespace-nowrap shrink-0 rounded-lg bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
                   >
                     Claim Day {loginStatus.activeDay}
                   </button>
@@ -340,20 +330,11 @@ export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
                   <button
                     type="button"
                     onClick={onOpenGarage}
-                    className="whitespace-nowrap shrink-0 rounded-lg bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 transition-colors hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                    className="whitespace-nowrap shrink-0 rounded-lg bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
                   >
                     Fit Part in Garage
                   </button>
                 ) : null}
-
-                <button
-                  type="button"
-                  onClick={onBackToHome}
-                  className="flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-amber-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-                >
-                  <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Back to Home</span>
-                </button>
               </div>
             </>
           )}

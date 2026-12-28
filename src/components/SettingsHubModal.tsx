@@ -88,16 +88,6 @@ export const SettingsHubModal: React.FC<SettingsHubModalProps> = ({
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 px-3.5 py-2.5 sm:px-5 sm:py-3 short:py-1.5">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={onBack}
-              aria-label="Back to home screen"
-              className="flex h-8 sm:h-9 shrink-0 items-center gap-1 rounded-xl border border-slate-700 bg-slate-950/80 px-2.5 text-xs sm:text-sm font-bold text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-            >
-              <ArrowLeft className="h-4 w-4 text-amber-400 shrink-0" aria-hidden="true" />
-              <span>Back</span>
-            </button>
-
             <div className="flex items-center gap-2 min-w-0">
               <span className="hidden min-[400px]:flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-400">
                 <Settings className="h-4 w-4" aria-hidden="true" />
@@ -122,7 +112,7 @@ export const SettingsHubModal: React.FC<SettingsHubModalProps> = ({
               type="button"
               onClick={onBack}
               aria-label="Close settings menu"
-              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white shadow-sm hover:bg-red-500 active:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
             >
               <X className="h-5 w-5" />
             </button>

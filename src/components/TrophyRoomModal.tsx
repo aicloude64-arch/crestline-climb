@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Award, Check, Lock, Trophy, Wrench, X } from 'lucide-react';
+import { Award, Check, Lock, Trophy, Wrench, X } from 'lucide-react';
 import { getTotalUpgradesInstalled, HydratedAchievement } from '../game/achievements';
 import { AchievementCategory, AchievementSpec, AchievementTier, SaveData } from '../game/types';
 
@@ -12,7 +12,6 @@ interface TrophyRoomModalProps {
   onClaim: (achievementId: string) => void;
   onOpenGarage: () => void;
   onClose: () => void;
-  onBackToHome: () => void;
 }
 
 const FILTER_OPTIONS: TrophyFilter[] = ['All', 'Distance', 'Flips', 'Upgrades'];
@@ -38,7 +37,6 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({
   onClaim,
   onOpenGarage,
   onClose,
-  onBackToHome,
 }) => {
   const [filter, setFilter] = useState<TrophyFilter>('All');
 
@@ -111,7 +109,7 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close trophy room"
-              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white shadow-sm hover:bg-red-500 active:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
             >
               <X className="h-5 w-5" />
             </button>
@@ -278,7 +276,7 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="whitespace-nowrap shrink-0 rounded-lg border border-slate-700 px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="whitespace-nowrap shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-bold text-slate-100 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             >
               Close
             </button>
@@ -286,19 +284,11 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({
               <button
                 type="button"
                 onClick={onOpenGarage}
-                className="whitespace-nowrap shrink-0 rounded-lg bg-emerald-500 px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-slate-950 transition-colors hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                className="whitespace-nowrap shrink-0 rounded-lg bg-emerald-500 px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
               >
                 Fit Free Part
               </button>
             )}
-            <button
-              type="button"
-              onClick={onBackToHome}
-              className="flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-amber-500 px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Back to Home</span>
-            </button>
           </div>
         </div>
       </div>

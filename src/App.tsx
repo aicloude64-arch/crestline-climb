@@ -26,6 +26,7 @@ import {
   getUnlockedAchievementsCount,
 } from './game/achievements';
 import { SoundEngine } from './game/audio';
+import { triggerHaptic } from './game/haptics';
 import {
   DEFAULT_CUSTOMIZATIONS,
   getUpgradeCost,
@@ -238,6 +239,22 @@ export default function App() {
   useEffect(() => {
     returnToSettingsRef.current = returnToSettings;
   }, [returnToSettings]);
+
+  // Tactile micro-haptic pulse on enabled buttons/controls
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const clickable = target.closest('button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href]');
+      if (clickable) {
+        triggerHaptic(saveRef.current.hapticsEnabled, 'tap');
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown, { passive: true, capture: true });
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, { capture: true });
+    };
+  }, []);
   useEffect(() => {
     audioOpenRef.current = audioOpen;
   }, [audioOpen]);
@@ -1279,7 +1296,6 @@ export default function App() {
           onToggleGhost={handleToggleGhost}
           onPostBestScore={handlePostBestScore}
           onClose={handleCloseLeaderboard}
-          onBackToHome={handleBackToTitle}
         />
       )}
 
@@ -1318,7 +1334,6 @@ export default function App() {
           onClaimLogin={handleClaimDailyReward}
           onClaimQuest={handleClaimQuest}
           onClose={handleCloseDaily}
-          onBackToHome={handleBackToTitle}
           onOpenGarage={() => {
             setDailyOpen(false);
             setReturnToSettings(false);
@@ -1343,7 +1358,6 @@ export default function App() {
             setGarageOpen(true);
           }}
           onClose={handleCloseTrophy}
-          onBackToHome={handleBackToTitle}
         />
       )}
 
@@ -1363,7 +1377,6 @@ export default function App() {
           onPreviewSuspension={() => soundRef.current?.playSuspensionSqueak(0.75, true)}
           onPreviewCoin={() => soundRef.current?.playCoin()}
           onPreviewMusic={() => soundRef.current?.playMusicPreview()}
-          backLabel={returnToSettings ? 'Back to settings' : undefined}
           onClose={handleCloseAudio}
         />
       )}
