@@ -25,8 +25,7 @@ interface TelegramFeedModalProps {
   onToggleGhost: () => void;
   onPostBestScore: (stageId: StageId) => Promise<ScoreSubmissionResult>;
   onClose: () => void;
-  onStartDrive: (stageId: StageId) => void;
-  backLabel?: string;
+  onBackToHome: () => void;
 }
 
 export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
@@ -42,8 +41,7 @@ export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
   onToggleGhost,
   onPostBestScore,
   onClose,
-  onStartDrive,
-  backLabel,
+  onBackToHome,
 }) => {
   const [stageId, setStageId] = useState<StageId>(initialStageId);
   const [draftName, setDraftName] = useState<string>(driverName);
@@ -117,17 +115,6 @@ export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
         {/* Pinned Slim Header */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 px-3.5 py-2 sm:px-5 sm:py-2.5 short:py-1.5">
           <div className="flex items-center gap-2 min-w-0">
-            {backLabel && (
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={backLabel}
-                className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-950/80 px-2 text-xs font-bold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-              >
-                <ArrowLeft className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
-                <span className="hidden min-[440px]:inline">Back</span>
-              </button>
-            )}
             <Send className="h-4 w-4 sm:h-5 sm:w-5 text-sky-400 shrink-0" aria-hidden="true" />
             <h2 className="font-display text-lg sm:text-2xl short:text-lg font-extrabold tracking-wide text-white whitespace-nowrap truncate">
               Public Score Channel
@@ -392,20 +379,21 @@ export const TelegramFeedModal: React.FC<TelegramFeedModalProps> = ({
         </div>
 
         {/* Pinned Slim Footer */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 px-3.5 py-2 sm:px-5 sm:py-2.5 short:py-1.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-800 px-3.5 py-2 sm:px-5 sm:py-2.5 short:py-1.5">
           <button
             type="button"
             onClick={onClose}
-            className="whitespace-nowrap rounded-lg border border-slate-700 px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-800"
+            className="whitespace-nowrap shrink-0 rounded-lg border border-slate-700 px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
           >
-            Back
+            Close
           </button>
           <button
             type="button"
-            onClick={() => onStartDrive(stageId)}
-            className="whitespace-nowrap rounded-lg bg-amber-500 px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-slate-950 transition-colors hover:bg-amber-400"
+            onClick={onBackToHome}
+            className="flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-amber-500 px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
           >
-            Race {STAGES[stageId].name}
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Back to Home</span>
           </button>
         </div>
       </div>

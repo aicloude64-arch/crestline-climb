@@ -1278,9 +1278,8 @@ export default function App() {
           onToggleAutoPost={handleToggleAutoPost}
           onToggleGhost={handleToggleGhost}
           onPostBestScore={handlePostBestScore}
-          backLabel={returnToSettings ? 'Back to settings' : undefined}
           onClose={handleCloseLeaderboard}
-          onStartDrive={handleStartStageRun}
+          onBackToHome={handleBackToTitle}
         />
       )}
 
@@ -1318,8 +1317,8 @@ export default function App() {
           justClaimedQuest={justClaimedQuest}
           onClaimLogin={handleClaimDailyReward}
           onClaimQuest={handleClaimQuest}
-          backLabel={returnToSettings ? 'Back to settings' : undefined}
           onClose={handleCloseDaily}
+          onBackToHome={handleBackToTitle}
           onOpenGarage={() => {
             setDailyOpen(false);
             setReturnToSettings(false);
@@ -1327,7 +1326,6 @@ export default function App() {
             setJustClaimedQuest(null);
             setGarageOpen(true);
           }}
-          onStartDrive={handleStartRun}
         />
       )}
 
@@ -1344,9 +1342,8 @@ export default function App() {
             setJustClaimedTrophy(null);
             setGarageOpen(true);
           }}
-          onStartDrive={handleStartRun}
-          backLabel={returnToSettings ? 'Back to settings' : undefined}
           onClose={handleCloseTrophy}
+          onBackToHome={handleBackToTitle}
         />
       )}
 
