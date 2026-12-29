@@ -1,4 +1,4 @@
-export type HapticPatternKind = 'tap' | 'land' | 'flip' | 'nitro' | 'powerup' | 'shield' | 'crash' | 'spring';
+export type HapticPatternKind = 'land' | 'flip' | 'nitro' | 'powerup' | 'shield' | 'crash' | 'spring';
 
 export function triggerHaptic(enabled: boolean, kind: HapticPatternKind): void {
   if (!enabled || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
@@ -6,9 +6,6 @@ export function triggerHaptic(enabled: boolean, kind: HapticPatternKind): void {
   }
   try {
     switch (kind) {
-      case 'tap':
-        navigator.vibrate(8);
-        break;
       case 'land':
         navigator.vibrate(14);
         break;

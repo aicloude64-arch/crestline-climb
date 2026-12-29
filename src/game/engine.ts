@@ -10,20 +10,6 @@ import { triggerHaptic } from './haptics';
 import { ParticleSystem } from './particles';
 import { PickupItem, TerrainObstacle, TerrainProp, TerrainSystem } from './terrain';
 import {
-  applyPbrSurfaceLayers,
-  buildPbrLightState,
-  createPbrBodyFill,
-  createPbrGlassGradient,
-  createPbrMetalGradient,
-  drawPbrRivets,
-  mixColorHex,
-  PbrLightState,
-  PbrTextureCache,
-  rgbaFromHex,
-  STAGE_PBR,
-  VEHICLE_PBR,
-} from './pbrMaterials';
-import {
   CrashReason,
   GameState,
   GhostRecording,
@@ -77,9 +63,6 @@ export class HillClimbEngine {
 
   private terrain: TerrainSystem;
   private particles: ParticleSystem;
-  private pbr: PbrTextureCache;
-  private pbrLight: PbrLightState;
-  private vehicleWetness = 0;
 
   private state: GameState = 'TITLE_MENU';
   private stageId: StageId = 'countryside';
@@ -207,12 +190,6 @@ export class HillClimbEngine {
 
     this.terrain = new TerrainSystem(this.stageId);
     this.particles = new ParticleSystem();
-    this.pbr = new PbrTextureCache(context);
-    this.pbrLight = buildPbrLightState(
-      this.stage,
-      { nightFactor: 0, sunsetFactor: 0, headlightPower: 0 },
-      0
-    );
 
     for (let i = 0; i < 90; i++) {
       this.stars.push({
@@ -529,8 +506,6 @@ export class HillClimbEngine {
 
     this.particles.update(dt, this.stage.gravity);
     this.shakeMag = Math.max(0, this.shakeMag - dt * 2.2);
-    const targetWet = this.stage.weather === 'rain' ? 0.45 : this.inMud ? 0.65 : 0;
-    this.vehicleWetness += (targetWet - this.vehicleWetness) * (1 - Math.exp(-3.2 * dt));
 
     const nitroCamExtra = this.nitroActiveTimer > 0 ? 2.2 : 0;
     const lookAhead =
@@ -892,40 +867,23 @@ export class HillClimbEngine {
         if (
           !isDemo &&
           Math.abs(vTan) > 2.0 &&
-          (obs?.kind === 'mud' || w.skidIntensity > 0.25 || Math.abs(vTan) > 8.5) &&
-          Math.random() < (obs?.kind === 'mud' ? 0.52 : 0.34)
+          (obs?.kind === 'mud' || w.skidIntensity > 0.3 || Math.abs(vTan) > 10) &&
+          Math.random() < (obs?.kind === 'mud' ? 0.45 : 0.28)
         ) {
-          const dustCol =
+          this.particles.spawn(
+            wxDroop - surf.tx * 0.25,
+            surf.height + 0.08,
+            -surf.tx * (2 + Math.random() * 3.5) + (Math.random() - 0.5),
+            1.4 + Math.random() * 2.4,
+            0.055 + Math.random() * 0.06,
+            0.28 + Math.random() * 0.2,
             obs?.kind === 'mud'
               ? '#4E342E'
               : this.stage.id === 'arctic'
-              ? '#E2E8F0'
-              : this.stage.id === 'volcano'
-              ? '#57534E'
-              : this.stage.soilTop;
-          // Volumetric swirling dust/mud/snow rooster-tail plume
-          this.particles.spawnDustPlume(
-            wxDroop - surf.tx * 0.32,
-            surf.height + 0.14,
-            -surf.tx * (1.8 + Math.random() * 2.8) + (Math.random() - 0.5) * 0.8,
-            1.1 + Math.random() * 1.9,
-            0.14 + Math.random() * 0.14,
-            0.55 + Math.random() * 0.38,
-            dustCol,
-            0.18
+              ? '#F8FAFC'
+              : this.stage.soilTop,
+            0.85
           );
-          if (obs?.kind === 'mud' || Math.random() < 0.45) {
-            this.particles.spawn(
-              wxDroop - surf.tx * 0.25,
-              surf.height + 0.08,
-              -surf.tx * (2 + Math.random() * 3.5) + (Math.random() - 0.5),
-              1.4 + Math.random() * 2.4,
-              0.05 + Math.random() * 0.055,
-              0.28 + Math.random() * 0.2,
-              dustCol,
-              0.85
-            );
-          }
         }
 
         w.worldX = wxDroop;
@@ -987,29 +945,17 @@ export class HillClimbEngine {
         this.nitroFlameTimer = 0;
         const tailX = this.x - 1.38 * cosA - 0.15 * sinA;
         const tailY = this.y - 1.38 * sinA + 0.15 * cosA;
-        const hot = Math.random() < 0.38;
-        this.particles.spawnFlame(
+        const hot = Math.random() < 0.35;
+        this.particles.spawn(
           tailX,
           tailY,
-          -cosA * (5.5 + Math.random() * 4.2) + (Math.random() - 0.5) * 1.1,
-          -sinA * (5.5 + Math.random() * 4.2) + (Math.random() - 0.5) * 1.1,
-          hot ? 0.22 : 0.18,
-          0.24 + Math.random() * 0.14,
-          hot ? '#38BDF8' : Math.random() < 0.5 ? '#F97316' : '#FACC15'
+          -cosA * (6 + Math.random() * 4) + (Math.random() - 0.5) * 1.2,
+          -sinA * (6 + Math.random() * 4) + (Math.random() - 0.5) * 1.2,
+          hot ? 0.13 : 0.1,
+          0.22 + Math.random() * 0.14,
+          hot ? '#38BDF8' : Math.random() < 0.5 ? '#F97316' : '#FACC15',
+          -0.08
         );
-        if (Math.random() < 0.6) {
-          this.particles.spawnVolumetricSmoke(
-            tailX - cosA * 0.3,
-            tailY - sinA * 0.3,
-            -cosA * (2.6 + Math.random() * 2.0),
-            -sinA * 1.4 + 0.9,
-            0.16 + Math.random() * 0.1,
-            0.55 + Math.random() * 0.35,
-            '#CBD5E1',
-            0.45,
-            -0.16
-          );
-        }
       }
     }
 
@@ -1042,21 +988,19 @@ export class HillClimbEngine {
     }
 
     this.exhaustTimer += dt;
-    if (!isDemo && hasFuel && !nitroActive && this.exhaustTimer >= (gas ? 0.055 : 0.14)) {
+    if (!isDemo && hasFuel && !nitroActive && this.exhaustTimer >= (gas ? 0.06 : 0.16)) {
       this.exhaustTimer = 0;
       const exX = this.x - 1.25 * cosA - 0.18 * sinA;
       const exY = this.y - 1.25 * sinA + 0.18 * cosA;
-      const lowFuel = this.fuel < this.maxFuel * 0.25;
-      this.particles.spawnVolumetricSmoke(
+      this.particles.spawn(
         exX,
         exY,
-        -cosA * (gas ? 2.4 : 1.5) + (Math.random() - 0.5) * 0.45,
-        -sinA * 1.0 + 0.75 + Math.random() * 0.45,
-        gas ? 0.14 : 0.1,
-        gas ? 0.65 : 0.52,
-        lowFuel ? '#475569' : '#CBD5E1',
-        lowFuel ? 0.25 : 0,
-        -0.14
+        -cosA * 2.2 + (Math.random() - 0.5) * 0.5,
+        -sinA * 1.2 + 0.8 + Math.random() * 0.5,
+        gas ? 0.09 : 0.06,
+        0.35,
+        this.fuel < this.maxFuel * 0.25 ? 'rgba(71, 85, 105, 0.7)' : 'rgba(226, 232, 240, 0.55)',
+        -0.12
       );
     }
 
@@ -1131,29 +1075,6 @@ export class HillClimbEngine {
                 ? `BIG AIR ${this.airTime.toFixed(1)}s · x${mult}`
                 : `BIG AIR ${this.airTime.toFixed(1)}s`;
             this.particles.addCallout(label, this.x, this.y + 2.3, '#4ADE80', `+${airBonus} COINS`);
-          }
-          if (this.airTime >= 0.35) {
-            const puffCount = Math.min(8, Math.round(3 + this.airTime * 2.4));
-            const groundY = this.terrain.getHeight(this.x);
-            const landCol =
-              this.stage.id === 'arctic'
-                ? '#E2E8F0'
-                : this.stage.id === 'volcano'
-                ? '#57534E'
-                : this.stage.soilTop;
-            for (let i = 0; i < puffCount; i++) {
-              const side = i % 2 === 0 ? -1 : 1;
-              this.particles.spawnDustPlume(
-                this.x + side * (0.45 + Math.random() * 0.75),
-                groundY + 0.14,
-                side * (1.8 + Math.random() * 3.0),
-                0.75 + Math.random() * 1.4,
-                0.2 + Math.random() * 0.16,
-                0.68 + Math.random() * 0.42,
-                landCol,
-                0.15
-              );
-            }
           }
           if (this.airTime > this.maxAirSeconds) {
             this.maxAirSeconds = this.airTime;
@@ -1355,7 +1276,8 @@ export class HillClimbEngine {
       this.sound.stopMusic();
       this.sound.playCrash();
       triggerHaptic(this.hapticsEnabled, 'crash');
-      this.particles.emitCrashPlume(impactX, impactY, this.stage.soilTop);
+      this.particles.emitBurst(impactX, impactY + 0.1, 18, '#F97316', 2, 8, 0.05, 0.12, 0.7);
+      this.particles.emitBurst(impactX, impactY + 0.1, 14, this.stage.soilTop, 1.5, 6.5, 0.07, 0.15, 0.8);
       this.particles.addCallout('DRIVER DOWN!', impactX, impactY + 1.4, '#F87171');
       this.emitHud();
     }
@@ -1486,7 +1408,6 @@ export class HillClimbEngine {
     const worldToScreenY = (wy: number) => camScreenY - (wy - this.camY) * scale;
 
     const lighting = this.getLightingState();
-    this.pbrLight = buildPbrLightState(this.stage, lighting, this.clockTime, this.vehicleWetness);
 
     // 1. Dynamic Day-Night Blended Sky Gradient
     let topCol = this.stage.skyTop;
@@ -1556,55 +1477,28 @@ export class HillClimbEngine {
       ctx.fill();
 
       const earthGrad = ctx.createRadialGradient(
-        earthX - earthR * 0.32,
-        earthY - earthR * 0.32,
-        earthR * 0.08,
+        earthX - earthR * 0.3,
+        earthY - earthR * 0.3,
+        earthR * 0.15,
         earthX,
         earthY,
         earthR
       );
-      earthGrad.addColorStop(0, '#E0F2FE');
-      earthGrad.addColorStop(0.22, '#60A5FA');
-      earthGrad.addColorStop(0.68, '#1D4ED8');
-      earthGrad.addColorStop(1, '#050814');
+      earthGrad.addColorStop(0, '#60A5FA');
+      earthGrad.addColorStop(0.65, '#2563EB');
+      earthGrad.addColorStop(1, '#0F172A');
       ctx.fillStyle = earthGrad;
       ctx.beginPath();
       ctx.arc(earthX, earthY, earthR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Continents clipped inside Earth + subtle ocean specular glint + cloud swirls
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(earthX, earthY, earthR, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.fillStyle = 'rgba(34, 197, 94, 0.78)';
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.82)';
       ctx.beginPath();
       ctx.ellipse(earthX - earthR * 0.22, earthY - earthR * 0.14, earthR * 0.38, earthR * 0.24, -0.3, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
       ctx.ellipse(earthX + earthR * 0.25, earthY + earthR * 0.22, earthR * 0.24, earthR * 0.16, 0.4, 0, Math.PI * 2);
       ctx.fill();
-      // Cloud bands
-      ctx.fillStyle = 'rgba(248, 250, 252, 0.36)';
-      ctx.beginPath();
-      ctx.ellipse(earthX - earthR * 0.1, earthY + earthR * 0.08, earthR * 0.65, earthR * 0.09, -0.18, 0, Math.PI * 2);
-      ctx.ellipse(earthX + earthR * 0.18, earthY - earthR * 0.28, earthR * 0.5, earthR * 0.07, 0.12, 0, Math.PI * 2);
-      ctx.fill();
-      // Terminator shadow
-      const termGrad = ctx.createLinearGradient(earthX - earthR * 0.8, earthY - earthR * 0.6, earthX + earthR, earthY + earthR);
-      termGrad.addColorStop(0, 'rgba(255,255,255,0.18)');
-      termGrad.addColorStop(0.5, 'rgba(0,0,0,0)');
-      termGrad.addColorStop(1, 'rgba(2,6,23,0.72)');
-      ctx.fillStyle = termGrad;
-      ctx.fillRect(earthX - earthR, earthY - earthR, earthR * 2, earthR * 2);
-      ctx.restore();
-
-      // Atmospheric Fresnel rim glow
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.48)';
-      ctx.lineWidth = Math.max(1.5, earthR * 0.07);
-      ctx.beginPath();
-      ctx.arc(earthX, earthY, earthR * 0.99, Math.PI * 0.78, Math.PI * 1.82);
-      ctx.stroke();
     } else {
       const sunX = width * 0.78;
       const sunY = height * (0.22 + lighting.nightFactor * 0.04);
@@ -1773,8 +1667,8 @@ export class HillClimbEngine {
     // 8c. Active Power-up Auras + Player Vehicle
     this.drawVehicle(ctx, worldToScreenX, worldToScreenY, scale);
 
-    // 9. Volumetric Particles (Smoke, Dust, Fire, Embers) & Floating Stunt Callouts
-    this.particles.draw(ctx, worldToScreenX, worldToScreenY, scale, this.pbrLight);
+    // 9. Particles & Floating Stunt Callouts
+    this.particles.draw(ctx, worldToScreenX, worldToScreenY, scale);
 
     // 10. Dynamic Weather Particles (Snowfall, Desert Dust, Breeze, Cosmic, Monsoon Rain, Embers)
     this.drawWeather(ctx, width, height, lighting.nightFactor);
@@ -1856,17 +1750,13 @@ export class HillClimbEngine {
     ctx.save();
     ctx.globalAlpha = 0.42;
 
-    // Ghost body silhouette with holographic Fresnel glass shader
+    // Ghost body silhouette (adapts shape for cycle / bus / open-wheel vs standard cars)
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(-pose.a);
     ctx.scale(scale, scale);
 
-    const ghostFill = ctx.createLinearGradient(0, -spec.roofHeight, 0, 0.4);
-    ghostFill.addColorStop(0, 'rgba(224, 242, 254, 0.65)');
-    ghostFill.addColorStop(0.5, 'rgba(56, 189, 248, 0.28)');
-    ghostFill.addColorStop(1, 'rgba(14, 165, 233, 0.12)');
-    ctx.fillStyle = ghostFill;
+    ctx.fillStyle = '#38BDF8';
     ctx.strokeStyle = '#E0F2FE';
     ctx.lineWidth = 0.06;
 
@@ -1895,17 +1785,11 @@ export class HillClimbEngine {
     }
 
     // Ghost wheels
-    ctx.fillStyle = 'rgba(125, 211, 252, 0.45)';
-    ctx.strokeStyle = '#E0F2FE';
-    ctx.lineWidth = 0.05;
+    ctx.fillStyle = '#7DD3FC';
     ctx.beginPath();
     ctx.arc(spec.rearOffset, spec.suspensionRest * 0.65, spec.wheelRadius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
     ctx.arc(spec.frontOffset, spec.suspensionRest * 0.65, spec.wheelRadius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
     ctx.restore();
 
     // Crisp GHOST tag floating above silhouette
@@ -1928,7 +1812,7 @@ export class HillClimbEngine {
     ctx.save();
 
     if (obs.kind === 'mud') {
-      // PBR wet dielectric mud mire pool reflecting stage sky horizon + animated liquid ripples
+      // Glossy mud mire pool along contour
       const step = 0.45;
       const pts: Array<{ sx: number; sy: number }> = [];
       for (let wx = obs.xStart; wx <= obs.xEnd + 0.01; wx += step) {
@@ -1936,91 +1820,46 @@ export class HillClimbEngine {
         pts.push({ sx: wx2sx(Math.min(obs.xEnd, wx)), sy: wy2sy(wy) });
       }
       if (pts.length >= 2) {
+        ctx.strokeStyle = '#3E2723';
+        ctx.lineWidth = Math.max(9, scale * 0.46);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        // Deep wet ambient-occluded mud trough
-        ctx.strokeStyle = '#26140F';
-        ctx.lineWidth = Math.max(11, scale * 0.56);
         ctx.beginPath();
-        ctx.moveTo(pts[0].sx, pts[0].sy + scale * 0.14);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy + scale * 0.14);
-        ctx.stroke();
-
-        // Rich wet clay body
-        ctx.strokeStyle = '#4A2C22';
-        ctx.lineWidth = Math.max(8, scale * 0.42);
-        ctx.beginPath();
-        ctx.moveTo(pts[0].sx, pts[0].sy + scale * 0.07);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy + scale * 0.07);
-        ctx.stroke();
-
-        // Dynamic sky-to-horizon environment reflection inside wet mud pool
-        const mudRefGrad = ctx.createLinearGradient(0, pts[0].sy - scale * 0.12, 0, pts[0].sy + scale * 0.16);
-        mudRefGrad.addColorStop(0, rgbaFromHex(this.pbrLight.skyTop, 0.28 * this.pbrLight.intensity + 0.05));
-        mudRefGrad.addColorStop(0.5, rgbaFromHex(this.pbrLight.skyHorizon, 0.42 * this.pbrLight.intensity + 0.1));
-        mudRefGrad.addColorStop(1, rgbaFromHex(this.pbrLight.specColor, 0.14 * this.pbrLight.intensity));
-        ctx.strokeStyle = mudRefGrad;
-        ctx.lineWidth = Math.max(2.9, scale * 0.14);
-        ctx.beginPath();
-        ctx.moveTo(pts[0].sx + scale * 0.15, pts[0].sy + scale * 0.01);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy + scale * 0.01);
-        ctx.stroke();
-
-        // Animated liquid ripple glints
-        ctx.fillStyle = rgbaFromHex(this.pbrLight.specColor, 0.52 * this.pbrLight.intensity);
-        for (let i = 1; i < pts.length - 1; i += 2) {
-          const shimmer = 0.35 + 0.65 * Math.abs(Math.sin(this.clockTime * 3.2 + i * 1.4));
-          ctx.globalAlpha = shimmer * 0.72;
-          ctx.beginPath();
-          ctx.ellipse(pts[i].sx, pts[i].sy + scale * 0.02, scale * 0.18, Math.max(1.2, scale * 0.04), 0, 0, Math.PI * 2);
-          ctx.fill();
+        ctx.moveTo(pts[0].sx, pts[0].sy + scale * 0.08);
+        for (let i = 1; i < pts.length; i++) {
+          ctx.lineTo(pts[i].sx, pts[i].sy + scale * 0.08);
         }
-        ctx.globalAlpha = 1;
+        ctx.stroke();
+
+        ctx.strokeStyle = '#6D4C41';
+        ctx.lineWidth = Math.max(3, scale * 0.14);
+        ctx.beginPath();
+        ctx.moveTo(pts[0].sx + scale * 0.2, pts[0].sy + scale * 0.02);
+        for (let i = 1; i < pts.length; i++) {
+          ctx.lineTo(pts[i].sx, pts[i].sy + scale * 0.02);
+        }
+        ctx.stroke();
       }
     } else if (obs.kind === 'bridge') {
-      // PBR weathered timber bridge with wood grain texture, iron bolts & metallic clamps
+      // Timber log bridge planks & support posts
       const sx1 = wx2sx(obs.xStart);
       const sy1 = wy2sy(obs.yStart);
       const sx2 = wx2sx(obs.xEnd);
       const sy2 = wy2sy(obs.yEnd);
 
-      // Cast drop shadow under bridge deck
-      ctx.strokeStyle = 'rgba(2, 6, 23, 0.38)';
-      ctx.lineWidth = Math.max(6, scale * 0.28);
+      // Wooden end posts
+      ctx.strokeStyle = '#451A03';
+      ctx.lineWidth = Math.max(3, scale * 0.16);
       ctx.beginPath();
-      ctx.moveTo(sx1, sy1 + scale * 0.18);
-      ctx.quadraticCurveTo(
-        (sx1 + sx2) * 0.5,
-        (sy1 + sy2) * 0.5 + scale * 0.22 + obs.flexAmount * scale,
-        sx2,
-        sy2 + scale * 0.18
-      );
+      ctx.moveTo(sx1, sy1);
+      ctx.lineTo(sx1, sy1 - scale * 0.9);
+      ctx.moveTo(sx2, sy2);
+      ctx.lineTo(sx2, sy2 - scale * 0.9);
       ctx.stroke();
 
-      // Cylindrical shaded timber end posts
-      const postGrad1 = createPbrMetalGradient(ctx, sx1 - scale * 0.09, sy1, sx1 + scale * 0.09, sy1, this.pbrLight, '#78350F');
-      ctx.fillStyle = postGrad1;
-      ctx.strokeStyle = '#2A1205';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(sx1 - scale * 0.09, sy1 - scale * 0.94, scale * 0.18, scale * 1.0, 3);
-      ctx.fill();
-      ctx.stroke();
-      const postGrad2 = createPbrMetalGradient(ctx, sx2 - scale * 0.09, sy2, sx2 + scale * 0.09, sy2, this.pbrLight, '#78350F');
-      ctx.fillStyle = postGrad2;
-      ctx.beginPath();
-      ctx.roundRect(sx2 - scale * 0.09, sy2 - scale * 0.94, scale * 0.18, scale * 1.0, 3);
-      ctx.fill();
-      ctx.stroke();
-
-      // Steel collar clamps on posts
-      ctx.fillStyle = '#94A3B8';
-      ctx.fillRect(sx1 - scale * 0.1, sy1 - scale * 0.84, scale * 0.2, Math.max(3, scale * 0.08));
-      ctx.fillRect(sx2 - scale * 0.1, sy2 - scale * 0.84, scale * 0.2, Math.max(3, scale * 0.08));
-
-      // Braided rope handrail with highlight fiber
-      ctx.strokeStyle = '#78350F';
-      ctx.lineWidth = Math.max(3, scale * 0.09);
+      // Rope handrail
+      ctx.strokeStyle = '#D97706';
+      ctx.lineWidth = Math.max(1.8, scale * 0.06);
       ctx.beginPath();
       ctx.moveTo(sx1, sy1 - scale * 0.78);
       ctx.quadraticCurveTo(
@@ -2030,13 +1869,8 @@ export class HillClimbEngine {
         sy2 - scale * 0.78
       );
       ctx.stroke();
-      ctx.strokeStyle = '#FCD34D';
-      ctx.lineWidth = Math.max(1.2, scale * 0.035);
-      ctx.setLineDash([4, 4]);
-      ctx.stroke();
-      ctx.setLineDash([]);
 
-      // Flexing wood-grain planks with sunlit bevels & iron bolts
+      // Flexing plank deck
       const planks = 9;
       for (let i = 0; i <= planks; i++) {
         const t = i / planks;
@@ -2044,42 +1878,16 @@ export class HillClimbEngine {
         const wy = this.terrain.getHeight(wx);
         const px = wx2sx(wx);
         const py = wy2sy(wy);
-        const pw = scale * 0.78;
-        const ph = scale * 0.3;
-
-        const woodGrad = ctx.createLinearGradient(px, py - scale * 0.12, px, py + ph);
-        woodGrad.addColorStop(0, i % 2 === 0 ? '#D97706' : '#C2670F');
-        woodGrad.addColorStop(0.55, i % 2 === 0 ? '#92400E' : '#7C350A');
-        woodGrad.addColorStop(1, '#451A03');
-        ctx.fillStyle = woodGrad;
-        ctx.strokeStyle = '#2A1205';
-        ctx.lineWidth = 1.4;
+        ctx.fillStyle = i % 2 === 0 ? '#92400E' : '#B45309';
+        ctx.strokeStyle = '#451A03';
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.roundRect(px - pw / 2, py - scale * 0.12, pw, ph, 3);
+        ctx.roundRect(px - scale * 0.38, py - scale * 0.12, scale * 0.76, scale * 0.28, 3);
         ctx.fill();
-        if (this.pbr.woodGrain) {
-          ctx.save();
-          ctx.clip();
-          ctx.globalAlpha = 0.7;
-          ctx.fillStyle = this.pbr.woodGrain;
-          ctx.fillRect(px - pw / 2, py - scale * 0.12, pw, ph);
-          // Sunlit edge sheen
-          ctx.globalAlpha = 0.28 * this.pbrLight.intensity;
-          ctx.fillStyle = this.pbrLight.specColor;
-          ctx.fillRect(px - pw / 2, py - scale * 0.12, pw, Math.max(1.5, scale * 0.045));
-          ctx.restore();
-        }
         ctx.stroke();
-
-        // Twin metallic deck bolts
-        ctx.fillStyle = '#CBD5E1';
-        ctx.beginPath();
-        ctx.arc(px - pw * 0.28, py + scale * 0.03, Math.max(1.3, scale * 0.04), 0, Math.PI * 2);
-        ctx.arc(px + pw * 0.28, py + scale * 0.03, Math.max(1.3, scale * 0.04), 0, Math.PI * 2);
-        ctx.fill();
       }
     } else if (obs.kind === 'ramp') {
-      // PBR diamond-plate steel spring ramp with hydraulic coil + animated emissive LED strip
+      // Spring launch ramp deck + bright orange chevrons
       const pts: Array<{ sx: number; sy: number }> = [];
       for (let i = 0; i <= 6; i++) {
         const t = i / 6;
@@ -2090,55 +1898,29 @@ export class HillClimbEngine {
       const last = pts[pts.length - 1];
       const baseEndSy = wy2sy(this.terrain.getRawHeight(obs.xEnd));
 
-      const rampGrad = ctx.createLinearGradient(pts[0].sx, pts[0].sy - scale * 0.4, last.sx, Math.max(last.sy + scale * 0.3, baseEndSy));
-      rampGrad.addColorStop(0, '#FB923C');
-      rampGrad.addColorStop(0.45, '#EA580C');
-      rampGrad.addColorStop(1, '#7C2D12');
-
-      ctx.beginPath();
-      ctx.moveTo(pts[0].sx, pts[0].sy);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
-      ctx.lineTo(last.sx, Math.max(last.sy + scale * 0.32, baseEndSy));
-      ctx.closePath();
-      ctx.fillStyle = rampGrad;
-      ctx.fill();
-
-      // Diamond-plate tread overlay
-      if (this.pbr.diamondPlate) {
-        ctx.save();
-        ctx.clip();
-        ctx.globalAlpha = 0.65;
-        ctx.fillStyle = this.pbr.diamondPlate;
-        ctx.fillRect(pts[0].sx, Math.min(...pts.map((p) => p.sy)) - 10, last.sx - pts[0].sx + 10, Math.abs(baseEndSy - pts[0].sy) + scale * 2);
-        ctx.restore();
-      }
+      ctx.fillStyle = '#EA580C';
       ctx.strokeStyle = '#0F172A';
       ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].sx, pts[0].sy);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].sx, pts[i].sy);
+      }
+      ctx.lineTo(last.sx, Math.max(last.sy + scale * 0.3, baseEndSy));
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
 
-      // Pulsing emissive launch LED strip along top edge
-      const ledPulse = 0.65 + 0.35 * Math.sin(this.clockTime * 8);
-      ctx.strokeStyle = `rgba(254, 240, 138, ${ledPulse.toFixed(3)})`;
-      ctx.lineWidth = Math.max(3.2, scale * 0.14);
+      // Yellow top boost strip
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = Math.max(3, scale * 0.14);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(pts[0].sx, pts[0].sy - scale * 0.04);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy - scale * 0.04);
-      ctx.stroke();
-
-      // Metallic launch chevrons on side face
-      ctx.strokeStyle = 'rgba(254, 249, 195, 0.72)';
-      ctx.lineWidth = Math.max(1.6, scale * 0.06);
-      for (let i = 1; i <= 3; i++) {
-        const idx = Math.min(pts.length - 1, i + 1);
-        const cx = pts[idx].sx - scale * 0.25;
-        const cy = pts[idx].sy + scale * 0.28;
-        ctx.beginPath();
-        ctx.moveTo(cx - scale * 0.12, cy - scale * 0.1);
-        ctx.lineTo(cx, cy);
-        ctx.lineTo(cx - scale * 0.12, cy + scale * 0.1);
-        ctx.stroke();
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].sx, pts[i].sy - scale * 0.04);
       }
+      ctx.stroke();
     }
 
     ctx.restore();
@@ -2308,48 +2090,6 @@ export class HillClimbEngine {
       }
     }
 
-    // Ambient drifting volumetric mist / ash / sand plumes along the lower atmosphere
-    if (weather === 'rain' || weather === 'snow' || weather === 'embers' || weather === 'dust') {
-      const plumeColor =
-        weather === 'embers'
-          ? '#44403C'
-          : weather === 'dust'
-          ? '#D97706'
-          : weather === 'snow'
-          ? '#E0F2FE'
-          : '#CBD5E1';
-      const litColor =
-        weather === 'embers'
-          ? '#F97316'
-          : weather === 'dust'
-          ? '#FDE68A'
-          : this.pbrLight.specColor;
-      const baseAlpha =
-        weather === 'embers' ? 0.14 : weather === 'dust' ? 0.1 : weather === 'rain' ? 0.09 : 0.085;
-      const speed = weather === 'dust' ? 54 : weather === 'embers' ? 18 : 26;
-      for (let i = 0; i < 4; i++) {
-        const span = width + 420;
-        const cx = (((i * 340 - this.camX * 9 - this.clockTime * speed) % span) + span) % span - 210;
-        const cy =
-          height * (0.64 + (i % 2) * 0.14) +
-          Math.sin(this.clockTime * 0.55 + i * 2.1) * 18;
-        const rx = 140 + (i % 3) * 48;
-        const ry = 46 + (i % 2) * 20;
-        const g = ctx.createRadialGradient(cx, cy - ry * 0.25, 8, cx, cy, rx);
-        g.addColorStop(0, rgbaFromHex(litColor, baseAlpha * 1.15));
-        g.addColorStop(0.55, rgbaFromHex(plumeColor, baseAlpha * 0.65));
-        g.addColorStop(1, rgbaFromHex(plumeColor, 0));
-        ctx.fillStyle = g;
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(1, ry / rx);
-        ctx.beginPath();
-        ctx.arc(0, 0, rx, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
     ctx.restore();
   }
 
@@ -2418,30 +2158,16 @@ export class HillClimbEngine {
     ctx.closePath();
     ctx.fill();
 
-    // Sunlit / rim-lit PBR atmospheric ridge crest highlight (tinted by stage key light)
+    // Subtle sunlit ridge crest highlight
     ctx.save();
-    ctx.strokeStyle = rgbaFromHex(this.pbrLight.rimColor, 0.22 * this.pbrLight.intensity + 0.05);
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (let i = 0; i < ridgePts.length; i++) {
       if (i === 0) ctx.moveTo(ridgePts[i].x, ridgePts[i].y);
       else ctx.lineTo(ridgePts[i].x, ridgePts[i].y);
     }
     ctx.stroke();
-
-    // Subtle sunlit slope shading facets along distant mountains
-    ctx.fillStyle = rgbaFromHex(this.pbrLight.specColor, 0.07 * this.pbrLight.intensity);
-    for (let i = 1; i < ridgePts.length - 1; i++) {
-      if (ridgePts[i].y < ridgePts[i - 1].y) {
-        ctx.beginPath();
-        ctx.moveTo(ridgePts[i - 1].x, ridgePts[i - 1].y);
-        ctx.lineTo(ridgePts[i].x, ridgePts[i].y);
-        ctx.lineTo(ridgePts[i].x + 18, height);
-        ctx.lineTo(ridgePts[i - 1].x, height);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
     ctx.restore();
   }
 
@@ -2459,60 +2185,26 @@ export class HillClimbEngine {
     ctx.save();
     ctx.translate(sx, sy);
 
-    // Ground ambient occlusion contact shadow beneath prop
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.28)';
-    ctx.beginPath();
-    ctx.ellipse(0, s * 0.06, s * (prop.kind === 'crater' ? 0.95 : 0.62), s * 0.14, 0, 0, Math.PI * 2);
-    ctx.fill();
-
     if (prop.kind === 'tree') {
-      const trunkGrad = ctx.createLinearGradient(-s * 0.14, 0, s * 0.14, 0);
-      trunkGrad.addColorStop(0, '#3D2412');
-      trunkGrad.addColorStop(0.65, '#6B4226');
-      trunkGrad.addColorStop(1, '#8C5B36');
-      ctx.fillStyle = trunkGrad;
-      ctx.fillRect(-s * 0.14, -s * 0.72, s * 0.28, s * 0.82);
-
-      // Dual-tone normal-lit pine tiers (shadow left, sunlit right)
-      const darkGreen = mixColorHex(this.stage.accentPropColor, '#050814', 0.38);
-      const litGreen = mixColorHex(this.stage.accentPropColor, this.pbrLight.specColor, 0.24 * this.pbrLight.intensity);
-      ctx.fillStyle = darkGreen;
+      ctx.fillStyle = '#5C3A21';
+      ctx.fillRect(-s * 0.14, -s * 0.7, s * 0.28, s * 0.8);
+      ctx.fillStyle = this.stage.accentPropColor;
       ctx.beginPath();
       ctx.moveTo(0, -s * 2.5);
       ctx.lineTo(-s * 0.85, -s * 0.65);
-      ctx.lineTo(0, -s * 0.65);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = litGreen;
-      ctx.beginPath();
-      ctx.moveTo(0, -s * 2.5);
       ctx.lineTo(s * 0.85, -s * 0.65);
-      ctx.lineTo(0, -s * 0.65);
       ctx.closePath();
       ctx.fill();
-
-      const topBase = this.stage.id === 'arctic' ? '#0F766E' : '#3B7A3E';
-      ctx.fillStyle = mixColorHex(topBase, '#050814', 0.3);
+      ctx.fillStyle = this.stage.id === 'arctic' ? '#0F766E' : '#3B7A3E';
       ctx.beginPath();
       ctx.moveTo(0, -s * 3.1);
       ctx.lineTo(-s * 0.65, -s * 1.45);
-      ctx.lineTo(0, -s * 1.45);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = mixColorHex(topBase, this.pbrLight.specColor, 0.26 * this.pbrLight.intensity);
-      ctx.beginPath();
-      ctx.moveTo(0, -s * 3.1);
       ctx.lineTo(s * 0.65, -s * 1.45);
-      ctx.lineTo(0, -s * 1.45);
       ctx.closePath();
       ctx.fill();
 
       if (this.stage.id === 'arctic') {
-        const snowGrad = ctx.createLinearGradient(-s * 0.34, -s * 3.12, s * 0.34, -s * 2.2);
-        snowGrad.addColorStop(0, '#CBD5E1');
-        snowGrad.addColorStop(0.5, '#F8FAFC');
-        snowGrad.addColorStop(1, '#FFFFFF');
-        ctx.fillStyle = snowGrad;
+        ctx.fillStyle = '#F8FAFC';
         ctx.beginPath();
         ctx.moveTo(0, -s * 3.12);
         ctx.lineTo(-s * 0.34, -s * 2.25);
@@ -2521,49 +2213,28 @@ export class HillClimbEngine {
         ctx.fill();
       }
     } else if (prop.kind === 'palm') {
-      // Wet-sheen jungle tropical palm tree with shaded curved trunk
-      ctx.strokeStyle = '#4A3129';
-      ctx.lineWidth = Math.max(3.5, s * 0.24);
+      // Jungle tropical palm tree
+      ctx.strokeStyle = '#6D4C41';
+      ctx.lineWidth = Math.max(3, s * 0.22);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.quadraticCurveTo(s * 0.28, -s * 1.4, s * 0.1, -s * 2.7);
       ctx.stroke();
-      ctx.strokeStyle = '#8D6E63';
-      ctx.lineWidth = Math.max(1.2, s * 0.06);
-      ctx.stroke();
 
+      ctx.fillStyle = '#16A34A';
       for (let f = -2; f <= 2; f++) {
         ctx.save();
         ctx.translate(s * 0.1, -s * 2.7);
         ctx.rotate(f * 0.52);
-        const leafGrad = ctx.createLinearGradient(0, -s * 0.16, s * 1.1, s * 0.16);
-        leafGrad.addColorStop(0, '#14532D');
-        leafGrad.addColorStop(0.5, '#16A34A');
-        leafGrad.addColorStop(1, '#86EFAC'); // wet rain specular rim
-        ctx.fillStyle = leafGrad;
         ctx.beginPath();
         ctx.ellipse(s * 0.55, 0, s * 0.65, s * 0.16, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
     } else if (prop.kind === 'vent') {
-      // Basalt volcanic fumarole with radial emissive magma bloom
-      const ventPulse = 0.72 + 0.28 * Math.sin(this.clockTime * 4.5 + prop.seed * 8);
-      const lavaBloom = ctx.createRadialGradient(0, -s * 0.72, s * 0.08, 0, -s * 0.72, s * 1.15);
-      lavaBloom.addColorStop(0, `rgba(253, 224, 71, ${(0.55 * ventPulse).toFixed(3)})`);
-      lavaBloom.addColorStop(0.4, `rgba(249, 115, 22, ${(0.32 * ventPulse).toFixed(3)})`);
-      lavaBloom.addColorStop(1, 'rgba(249, 115, 22, 0)');
-      ctx.fillStyle = lavaBloom;
-      ctx.beginPath();
-      ctx.arc(0, -s * 0.72, s * 1.15, 0, Math.PI * 2);
-      ctx.fill();
-
-      const rockGrad = ctx.createLinearGradient(-s * 0.7, 0, s * 0.7, -s * 0.68);
-      rockGrad.addColorStop(0, '#1C1917');
-      rockGrad.addColorStop(0.58, '#44403C');
-      rockGrad.addColorStop(1, '#EA580C'); // magma bounce on rim
-      ctx.fillStyle = rockGrad;
+      // Volcanic basalt fumarole with glowing magma pool
+      ctx.fillStyle = '#1C1917';
       ctx.beginPath();
       ctx.moveTo(-s * 0.72, s * 0.1);
       ctx.lineTo(-s * 0.35, -s * 0.68);
@@ -2572,33 +2243,12 @@ export class HillClimbEngine {
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = '#FEF08A';
+      ctx.fillStyle = '#F97316';
       ctx.beginPath();
       ctx.ellipse(0, -s * 0.68, s * 0.3, s * 0.08, 0, 0, Math.PI * 2);
       ctx.fill();
-
-      // Volumetric rising smoke column above active volcanic vent
-      for (let p = 0; p < 4; p++) {
-        const phase = (this.clockTime * 0.42 + p * 0.25 + prop.x * 0.07) % 1;
-        const px = Math.sin(this.clockTime * 1.3 + p * 1.9 + prop.x) * s * 0.28 + phase * s * 0.55;
-        const py = -s * 0.8 - phase * s * 2.4;
-        const pr = s * (0.28 + phase * 0.58);
-        const alpha = Math.sin(phase * Math.PI) * 0.38;
-        const sg = ctx.createRadialGradient(px, py + pr * 0.18, pr * 0.1, px, py, pr);
-        sg.addColorStop(0, `rgba(249, 115, 22, ${(alpha * (1 - phase) * 0.9).toFixed(3)})`);
-        sg.addColorStop(0.45, `rgba(68, 64, 60, ${(alpha * 0.9).toFixed(3)})`);
-        sg.addColorStop(1, 'rgba(28, 25, 23, 0)');
-        ctx.fillStyle = sg;
-        ctx.beginPath();
-        ctx.arc(px, py, pr, 0, Math.PI * 2);
-        ctx.fill();
-      }
     } else if (prop.kind === 'cactus') {
-      const cGrad = ctx.createLinearGradient(-s * 0.2, 0, s * 0.2, 0);
-      cGrad.addColorStop(0, mixColorHex(this.stage.accentPropColor, '#050814', 0.34));
-      cGrad.addColorStop(0.55, this.stage.accentPropColor);
-      cGrad.addColorStop(1, mixColorHex(this.stage.accentPropColor, this.pbrLight.specColor, 0.3 * this.pbrLight.intensity));
-      ctx.fillStyle = cGrad;
+      ctx.fillStyle = this.stage.accentPropColor;
       ctx.beginPath();
       ctx.roundRect(-s * 0.16, -s * 1.9, s * 0.32, s * 2.0, s * 0.16);
       ctx.fill();
@@ -2611,64 +2261,33 @@ export class HillClimbEngine {
       ctx.roundRect(s * 0.35, -s * 1.55, s * 0.22, s * 0.55, s * 0.1);
       ctx.fill();
     } else if (prop.kind === 'bush') {
-      const bushGrad = ctx.createRadialGradient(s * 0.18, -s * 0.52, s * 0.06, 0, -s * 0.22, s * 0.72);
-      bushGrad.addColorStop(0, mixColorHex(this.stage.surfaceHighlight, this.pbrLight.specColor, 0.28 * this.pbrLight.intensity));
-      bushGrad.addColorStop(0.55, this.stage.surfaceColor);
-      bushGrad.addColorStop(1, mixColorHex(this.stage.surfaceColor, '#050814', 0.45));
-      ctx.fillStyle = bushGrad;
+      ctx.fillStyle = this.stage.surfaceColor;
       ctx.beginPath();
       ctx.arc(-s * 0.35, -s * 0.2, s * 0.38, 0, Math.PI * 2);
       ctx.arc(s * 0.3, -s * 0.18, s * 0.34, 0, Math.PI * 2);
       ctx.arc(0, -s * 0.38, s * 0.44, 0, Math.PI * 2);
       ctx.fill();
     } else if (prop.kind === 'crater') {
-      ctx.fillStyle = 'rgba(5, 8, 20, 0.48)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
       ctx.beginPath();
       ctx.ellipse(0, s * 0.08, s * 0.9, s * 0.22, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.34)';
-      ctx.lineWidth = Math.max(1.2, s * 0.05);
-      ctx.beginPath();
-      ctx.ellipse(0, s * 0.08, s * 0.92, s * 0.22, 0, Math.PI * 0.95, Math.PI * 1.98);
-      ctx.stroke();
     } else {
-      // Faceted normal-lit PBR rock / glacial crystal boulder
-      const rockBase =
+      ctx.fillStyle =
         this.stage.id === 'canyon'
           ? '#9C4B32'
           : this.stage.id === 'arctic'
-          ? '#38BDF8'
+          ? '#7DD3FC'
           : this.stage.id === 'volcano'
           ? '#44403C'
           : '#64748B';
-      // Shadow left facet
-      ctx.fillStyle = mixColorHex(rockBase, '#050814', 0.42);
       ctx.beginPath();
       ctx.moveTo(-s * 0.55, s * 0.1);
       ctx.lineTo(-s * 0.35, -s * 0.45);
-      ctx.lineTo(s * 0.05, -s * 0.18);
-      ctx.lineTo(-s * 0.08, s * 0.1);
-      ctx.closePath();
-      ctx.fill();
-      // Sunlit right facet
-      ctx.fillStyle = mixColorHex(rockBase, this.pbrLight.specColor, this.stage.id === 'arctic' ? 0.52 : 0.26 * this.pbrLight.intensity);
-      ctx.beginPath();
-      ctx.moveTo(-s * 0.35, -s * 0.45);
       ctx.lineTo(s * 0.15, -s * 0.52);
       ctx.lineTo(s * 0.55, s * 0.1);
-      ctx.lineTo(-s * 0.08, s * 0.1);
-      ctx.lineTo(s * 0.05, -s * 0.18);
       ctx.closePath();
       ctx.fill();
-
-      // Specular bevel edge / ice crystal glint
-      ctx.strokeStyle = rgbaFromHex(this.pbrLight.rimColor, this.stage.id === 'arctic' ? 0.8 : 0.38);
-      ctx.lineWidth = Math.max(1.2, s * 0.045);
-      ctx.beginPath();
-      ctx.moveTo(-s * 0.35, -s * 0.45);
-      ctx.lineTo(s * 0.15, -s * 0.52);
-      ctx.lineTo(s * 0.52, s * 0.05);
-      ctx.stroke();
 
       if (this.stage.id === 'arctic') {
         ctx.fillStyle = '#F8FAFC';
@@ -2700,18 +2319,14 @@ export class HillClimbEngine {
       const sy = wy2sy(wy);
 
       ctx.save();
-      ctx.strokeStyle = createPbrMetalGradient(ctx, sx - 2, sy, sx + 2, sy, this.pbrLight, '#E2E8F0');
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(sx, sy + 4);
       ctx.lineTo(sx, sy - scale * 2.1);
       ctx.stroke();
 
-      const flagGrad = ctx.createLinearGradient(sx, sy - scale * 2.1, sx + scale * 1.55, sy - scale * 1.4);
-      flagGrad.addColorStop(0, '#FEF08A');
-      flagGrad.addColorStop(0.5, '#F59E0B');
-      flagGrad.addColorStop(1, '#B45309');
-      ctx.fillStyle = flagGrad;
+      ctx.fillStyle = '#F59E0B';
       ctx.beginPath();
       ctx.moveTo(sx, sy - scale * 2.1);
       ctx.lineTo(sx + scale * 1.55, sy - scale * 1.75);
@@ -2775,82 +2390,23 @@ export class HillClimbEngine {
     }
     if (points.length < 2) return;
 
-    const sp = STAGE_PBR[this.stage.id];
     const soilGrad = ctx.createLinearGradient(0, points[0].sy - 40, 0, canvasHeight);
     soilGrad.addColorStop(0, this.stage.soilTop);
     soilGrad.addColorStop(0.42, this.stage.soilDeep);
     soilGrad.addColorStop(1, '#090D16');
 
-    // Build terrain silhouette path helper
-    const traceTerrainPath = () => {
-      ctx.beginPath();
-      ctx.moveTo(points[0].sx, points[0].sy);
-      for (let i = 1; i < points.length; i++) {
-        ctx.lineTo(points[i].sx, points[i].sy);
-      }
-      ctx.lineTo(points[points.length - 1].sx, canvasHeight + 40);
-      ctx.lineTo(points[0].sx, canvasHeight + 40);
-      ctx.closePath();
-    };
-
     ctx.fillStyle = soilGrad;
-    traceTerrainPath();
+    ctx.beginPath();
+    ctx.moveTo(points[0].sx, points[0].sy);
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i].sx, points[i].sy);
+    }
+    ctx.lineTo(points[points.length - 1].sx, canvasHeight + 40);
+    ctx.lineTo(points[0].sx, canvasHeight + 40);
+    ctx.closePath();
     ctx.fill();
 
-    // World-locked PBR Terrain Texture (single crisp pass — smooth 60fps on mobile!)
-    const photoPat = this.pbr.getPhotoTerrainPattern(ctx, this.stage.id);
-    const bedrockPat = photoPat ?? this.pbr.getTerrainPattern(ctx, this.stage.id);
-    if (bedrockPat || this.stage.id === 'volcano') {
-      ctx.save();
-      traceTerrainPath();
-      ctx.clip();
-      const patOriginX = wx2sx(0);
-      const patOriginY = wy2sy(0);
-      const texScale = photoPat
-        ? Math.max(0.68, scale / 34)
-        : Math.max(0.75, scale / 26);
-
-      if (bedrockPat) {
-        ctx.save();
-        ctx.translate(patOriginX, patOriginY);
-        ctx.scale(texScale, texScale);
-        ctx.globalAlpha = photoPat
-          ? this.stage.id === 'moon' || this.stage.id === 'volcano'
-            ? 0.9
-            : 0.82
-          : 0.86;
-        ctx.fillStyle = bedrockPat;
-        ctx.fillRect(
-          (points[0].sx - patOriginX) / texScale - 16,
-          (-patOriginY) / texScale - 16,
-          (points[points.length - 1].sx - points[0].sx) / texScale + 64,
-          (canvasHeight + 80) / texScale
-        );
-        ctx.restore();
-      }
-
-      // Atmospheric depth & stage albedo harmonizer over the texture
-      const depthTint = ctx.createLinearGradient(0, points[0].sy - 30, 0, canvasHeight);
-      depthTint.addColorStop(0, rgbaFromHex(this.stage.soilTop, 0.22));
-      depthTint.addColorStop(0.5, rgbaFromHex(this.stage.soilDeep, 0.36));
-      depthTint.addColorStop(1, 'rgba(5, 8, 18, 0.72)');
-      ctx.fillStyle = depthTint;
-      ctx.fillRect(points[0].sx, 0, points[points.length - 1].sx - points[0].sx, canvasHeight + 40);
-
-      // Volcanic emissive molten magma pulse folded inside the same clip path
-      if (this.stage.id === 'volcano') {
-        const pulse = 0.24 + 0.14 * Math.sin(this.clockTime * 3.1);
-        const lavaGlow = ctx.createLinearGradient(0, canvasHeight - scale * 5, 0, canvasHeight);
-        lavaGlow.addColorStop(0, 'rgba(249, 115, 22, 0)');
-        lavaGlow.addColorStop(1, `rgba(249, 115, 22, ${pulse.toFixed(2)})`);
-        ctx.fillStyle = lavaGlow;
-        ctx.fillRect(points[0].sx, canvasHeight - scale * 5, points[points.length - 1].sx - points[0].sx, scale * 5 + 40);
-      }
-
-      ctx.restore();
-    }
-
-    // Rich bedrock strata bands with ambient occlusion depth
+    // Rich bedrock strata bands
     ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
     ctx.beginPath();
     const bandOffset = scale * 0.9;
@@ -2881,27 +2437,27 @@ export class HillClimbEngine {
     ctx.closePath();
     ctx.fill();
 
-    // Embedded geological 3D normal-lit pebbles & mineral highlights
+    // Embedded geological pebbles & mineral highlights
     ctx.save();
-    const pebbleSpecColor = rgbaFromHex(this.pbrLight.specColor, this.stage.id === 'arctic' ? 0.48 : 0.18);
-    const rockStart = Math.floor(minWorldX / 2.6) * 2.6;
-    for (let rx = rockStart; rx <= maxWorldX; rx += 2.6) {
+    const rockStart = Math.floor(minWorldX / 2.2) * 2.2;
+    for (let rx = rockStart; rx <= maxWorldX; rx += 2.2) {
       const hash = Math.abs(Math.sin(rx * 12.9898) * 43758.5453) % 1;
       const ry = this.terrain.getHeight(rx) - 0.85 - hash * 1.9;
       const sx = wx2sx(rx + (hash - 0.5) * 0.8);
       const sy = wy2sy(ry);
       const rPx = Math.max(2.5, scale * (0.12 + (hash % 0.14)));
       ctx.fillStyle =
-        this.stage.id === 'volcano' && hash > 0.7
-          ? 'rgba(249, 115, 22, 0.45)'
-          : this.stage.id === 'arctic' && hash > 0.55
-          ? 'rgba(125, 211, 252, 0.38)'
-          : 'rgba(15, 23, 42, 0.38)';
+        this.stage.id === 'volcano' && hash > 0.72
+          ? 'rgba(249, 115, 22, 0.36)'
+          : 'rgba(15, 23, 42, 0.32)';
       ctx.beginPath();
       ctx.ellipse(sx, sy, rPx * 1.35, rPx * 0.85, hash * 2.1, 0, Math.PI * 2);
       ctx.fill();
+      // Subtle top mineral highlight edge for 3D rock relief
       ctx.fillStyle =
-        this.stage.id === 'volcano' && hash > 0.7 ? 'rgba(253, 224, 71, 0.55)' : pebbleSpecColor;
+        this.stage.id === 'volcano' && hash > 0.72
+          ? 'rgba(253, 224, 71, 0.28)'
+          : 'rgba(255, 255, 255, 0.08)';
       ctx.beginPath();
       ctx.ellipse(sx - rPx * 0.22, sy - rPx * 0.22, rPx * 0.65, rPx * 0.34, hash * 2.1, 0, Math.PI * 2);
       ctx.fill();
@@ -2911,8 +2467,8 @@ export class HillClimbEngine {
     // Deep bevel shadow directly below the top surface layer
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
-    ctx.lineWidth = Math.max(9, scale * 0.48);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.lineWidth = Math.max(9, scale * 0.46);
     ctx.beginPath();
     ctx.moveTo(points[0].sx, points[0].sy + scale * 0.24);
     for (let i = 1; i < points.length; i++) {
@@ -2920,7 +2476,7 @@ export class HillClimbEngine {
     }
     ctx.stroke();
 
-    // Primary surface rim (turf / sandstone / wet jungle / glacier ice / basalt / regolith)
+    // Primary surface rim (turf / sandstone / snow / basalt / regolith)
     ctx.strokeStyle = this.stage.surfaceColor;
     ctx.lineWidth = Math.max(8, scale * 0.42);
     ctx.beginPath();
@@ -2930,58 +2486,15 @@ export class HillClimbEngine {
     }
     ctx.stroke();
 
-    // Batched slope highlight + sunlit specular sheen (2 draw calls instead of 100+!)
-    const rimYOff = -scale * 0.02;
-    ctx.lineWidth = Math.max(3, scale * 0.14);
+    // Crisp illuminated edge top-sheen
     ctx.strokeStyle = this.stage.surfaceHighlight;
+    ctx.lineWidth = Math.max(2.5, scale * 0.12);
     ctx.beginPath();
-    ctx.moveTo(points[0].sx, points[0].sy + rimYOff);
+    ctx.moveTo(points[0].sx, points[0].sy - scale * 0.02);
     for (let i = 1; i < points.length; i++) {
-      ctx.lineTo(points[i].sx, points[i].sy + rimYOff);
+      ctx.lineTo(points[i].sx, points[i].sy - scale * 0.02);
     }
     ctx.stroke();
-
-    ctx.strokeStyle = rgbaFromHex(
-      this.pbrLight.specColor,
-      Math.min(0.85, (0.38 + (1 - sp.roughness) * 0.36) * this.pbrLight.intensity)
-    );
-    ctx.beginPath();
-    let hasSpec = false;
-    for (let i = 1; i < points.length; i++) {
-      const p0 = points[i - 1];
-      const p1 = points[i];
-      const dx = p1.sx - p0.sx;
-      const dy = p1.sy - p0.sy;
-      const len = Math.hypot(dx, dy) || 1;
-      const nDotL = Math.max(0, (dy / len) * this.pbrLight.sunDirX + (dx / len) * this.pbrLight.sunDirY);
-      if (nDotL > (sp.roughness < 0.4 ? 0.78 : 0.62)) {
-        ctx.moveTo(p0.sx, p0.sy + rimYOff);
-        ctx.lineTo(p1.sx, p1.sy + rimYOff);
-        hasSpec = true;
-      }
-    }
-    if (hasSpec) ctx.stroke();
-
-    // Dynamic shimmering surface glints (snow crystal / wet rain / quartz mica / lava sparkle)
-    const glintStart = Math.floor(minWorldX / 2.5) * 2.5;
-    ctx.save();
-    for (let gx = glintStart; gx <= maxWorldX; gx += 2.5) {
-      const h = Math.abs(Math.sin(gx * 78.233 + 19.7) * 43758.5453) % 1;
-      if (h > sp.glintDensity) continue;
-      const tw = Math.max(0, Math.sin(this.clockTime * 3.8 + gx * 1.9));
-      if (tw < 0.45) continue;
-      const gy = this.terrain.getHeight(gx) + 0.04;
-      ctx.fillStyle = rgbaFromHex(
-        this.stage.id === 'volcano' ? '#FDE047' : this.pbrLight.specColor,
-        (tw - 0.45) * 1.45 * this.pbrLight.intensity
-      );
-      const gsx = wx2sx(gx);
-      const gsy = wy2sy(gy);
-      ctx.beginPath();
-      ctx.arc(gsx, gsy, Math.max(1.2, scale * 0.065 * tw), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
 
     // Fine surface tufts along grassy/jungle/arctic slopes
     if (this.stage.id === 'countryside' || this.stage.id === 'jungle' || this.stage.id === 'arctic') {
@@ -3017,23 +2530,11 @@ export class HillClimbEngine {
 
     if (item.kind === 'coin') {
       const r = scale * 0.43;
-      const spinX = 0.72 + 0.28 * Math.abs(Math.cos(this.clockTime * 3.4 + item.bobPhase));
-      ctx.scale(spinX, 1);
-
-      // Soft metallic halo bloom
-      const coinBloom = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 1.5);
-      coinBloom.addColorStop(0, 'rgba(250, 204, 21, 0.32)');
-      coinBloom.addColorStop(1, 'rgba(250, 204, 21, 0)');
-      ctx.fillStyle = coinBloom;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2);
-      ctx.fill();
-
       const coinRimGrad = ctx.createLinearGradient(-r, -r, r, r);
-      coinRimGrad.addColorStop(0, '#FEF9C3');
-      coinRimGrad.addColorStop(0.28, '#FACC15');
-      coinRimGrad.addColorStop(0.65, '#D97706');
-      coinRimGrad.addColorStop(1, '#78350F');
+      coinRimGrad.addColorStop(0, '#FDE047');
+      coinRimGrad.addColorStop(0.55, '#F59E0B');
+      coinRimGrad.addColorStop(1, '#B45309');
+
       ctx.fillStyle = coinRimGrad;
       ctx.strokeStyle = '#78350F';
       ctx.lineWidth = Math.max(1.8, scale * 0.06);
@@ -3042,24 +2543,16 @@ export class HillClimbEngine {
       ctx.fill();
       ctx.stroke();
 
-      const coinFaceGrad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.08, 0, 0, r * 0.78);
-      coinFaceGrad.addColorStop(0, '#FFFFFF');
-      coinFaceGrad.addColorStop(0.32, '#FEF08A');
-      coinFaceGrad.addColorStop(0.75, '#F59E0B');
-      coinFaceGrad.addColorStop(1, '#B45309');
+      const coinFaceGrad = ctx.createRadialGradient(-r * 0.26, -r * 0.26, r * 0.1, 0, 0, r * 0.78);
+      coinFaceGrad.addColorStop(0, '#FEF9C3');
+      coinFaceGrad.addColorStop(0.65, '#FACC15');
+      coinFaceGrad.addColorStop(1, '#EAB308');
       ctx.fillStyle = coinFaceGrad;
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.75, 0, Math.PI * 2);
       ctx.fill();
 
-      // Rotating anisotropic specular glint sweep
-      const glintX = Math.sin(this.clockTime * 3.4 + item.bobPhase) * r * 0.52;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
-      ctx.beginPath();
-      ctx.ellipse(glintX, -r * 0.12, r * 0.16, r * 0.65, 0.38, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#78350F';
+      ctx.fillStyle = '#92400E';
       ctx.font = `800 ${Math.max(9, Math.round(r * 0.88))}px "JetBrains Mono", monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -3068,23 +2561,13 @@ export class HillClimbEngine {
       const w = scale * 0.64;
       const h = scale * 1.02;
 
-      const pulse = 0.28 + 0.14 * Math.sin(this.clockTime * 6.5);
-      const glow = ctx.createRadialGradient(0, 0, w * 0.2, 0, 0, scale * 0.92);
-      glow.addColorStop(0, `rgba(249, 115, 22, ${pulse.toFixed(3)})`);
-      glow.addColorStop(1, 'rgba(249, 115, 22, 0)');
-      ctx.fillStyle = glow;
+      const pulse = 0.24 + 0.14 * Math.sin(this.clockTime * 6.5);
+      ctx.fillStyle = `rgba(249, 115, 22, ${pulse})`;
       ctx.beginPath();
-      ctx.arc(0, 0, scale * 0.92, 0, Math.PI * 2);
+      ctx.arc(0, 0, scale * 0.8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Brushed anodized cylindrical tank shading
-      const cylGrad = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-      cylGrad.addColorStop(0, '#0C4A6E');
-      cylGrad.addColorStop(0.28, '#38BDF8');
-      cylGrad.addColorStop(0.5, '#E0F2FE');
-      cylGrad.addColorStop(0.75, '#0284C7');
-      cylGrad.addColorStop(1, '#082F49');
-      ctx.fillStyle = cylGrad;
+      ctx.fillStyle = '#0284C7';
       ctx.strokeStyle = '#0F172A';
       ctx.lineWidth = Math.max(2, scale * 0.065);
       ctx.beginPath();
@@ -3092,13 +2575,13 @@ export class HillClimbEngine {
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = createPbrMetalGradient(ctx, -w * 0.22, -h * 0.58, w * 0.22, -h * 0.58, this.pbrLight, '#F97316');
+      ctx.fillStyle = '#F97316';
       ctx.beginPath();
       ctx.roundRect(-w * 0.22, -h * 0.58, w * 0.44, h * 0.2, 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#FEF08A';
+      ctx.fillStyle = '#FDE047';
       ctx.beginPath();
       ctx.moveTo(w * 0.06, -h * 0.24);
       ctx.lineTo(-w * 0.22, h * 0.04);
@@ -3109,56 +2592,35 @@ export class HillClimbEngine {
       ctx.closePath();
       ctx.fill();
     } else if (item.kind === 'magnet') {
-      const pulse = 0.28 + 0.14 * Math.sin(this.clockTime * 5.8);
-      const glow = ctx.createRadialGradient(0, 0, scale * 0.1, 0, 0, scale * 0.92);
-      glow.addColorStop(0, `rgba(56, 189, 248, ${pulse.toFixed(3)})`);
-      glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = glow;
+      const pulse = 0.24 + 0.14 * Math.sin(this.clockTime * 5.8);
+      ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
       ctx.beginPath();
-      ctx.arc(0, 0, scale * 0.92, 0, Math.PI * 2);
+      ctx.arc(0, 0, scale * 0.82, 0, Math.PI * 2);
       ctx.fill();
 
+      // Horseshoe Magnet U-arc
       const r = scale * 0.38;
       ctx.lineCap = 'butt';
-      ctx.strokeStyle = '#7F1D1D';
-      ctx.lineWidth = Math.max(5, scale * 0.24);
+      ctx.strokeStyle = '#EF4444';
+      ctx.lineWidth = Math.max(4, scale * 0.2);
       ctx.beginPath();
       ctx.arc(0, scale * 0.05, r, Math.PI, 0, false);
       ctx.stroke();
 
-      const magGrad = ctx.createLinearGradient(-r, -r, r, r);
-      magGrad.addColorStop(0, '#FCA5A5');
-      magGrad.addColorStop(0.42, '#EF4444');
-      magGrad.addColorStop(1, '#991B1B');
-      ctx.strokeStyle = magGrad;
-      ctx.lineWidth = Math.max(3.5, scale * 0.18);
-      ctx.beginPath();
-      ctx.arc(0, scale * 0.05, r, Math.PI, 0, false);
-      ctx.stroke();
-
-      // Brushed chrome pole tips
-      const tipGrad = createPbrMetalGradient(ctx, -r, 0, r, 0, this.pbrLight, '#E2E8F0');
-      ctx.fillStyle = tipGrad;
-      ctx.fillRect(-r - scale * 0.11, scale * 0.05, scale * 0.22, scale * 0.26);
-      ctx.fillRect(r - scale * 0.11, scale * 0.05, scale * 0.22, scale * 0.26);
+      // Silver pole tips
+      ctx.fillStyle = '#E2E8F0';
+      ctx.fillRect(-r - scale * 0.1, scale * 0.05, scale * 0.2, scale * 0.24);
+      ctx.fillRect(r - scale * 0.1, scale * 0.05, scale * 0.2, scale * 0.24);
     } else if (item.kind === 'shield') {
-      const pulse = 0.28 + 0.14 * Math.sin(this.clockTime * 5.8);
-      const glow = ctx.createRadialGradient(0, 0, scale * 0.1, 0, 0, scale * 0.96);
-      glow.addColorStop(0, `rgba(52, 211, 153, ${pulse.toFixed(3)})`);
-      glow.addColorStop(1, 'rgba(52, 211, 153, 0)');
-      ctx.fillStyle = glow;
+      const pulse = 0.24 + 0.14 * Math.sin(this.clockTime * 5.8);
+      ctx.fillStyle = `rgba(52, 211, 153, ${pulse})`;
       ctx.beginPath();
-      ctx.arc(0, 0, scale * 0.96, 0, Math.PI * 2);
+      ctx.arc(0, 0, scale * 0.84, 0, Math.PI * 2);
       ctx.fill();
 
       const w = scale * 0.44;
       const h = scale * 0.52;
-      const shGrad = ctx.createLinearGradient(-w, -h, w, h);
-      shGrad.addColorStop(0, '#D1FAE5');
-      shGrad.addColorStop(0.35, '#10B981');
-      shGrad.addColorStop(0.75, '#047857');
-      shGrad.addColorStop(1, '#064E3B');
-      ctx.fillStyle = shGrad;
+      ctx.fillStyle = '#10B981';
       ctx.strokeStyle = '#ECFDF5';
       ctx.lineWidth = Math.max(2, scale * 0.065);
       ctx.beginPath();
@@ -3171,36 +2633,17 @@ export class HillClimbEngine {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-
-      // Inner crystal facet reflection
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
-      ctx.beginPath();
-      ctx.moveTo(0, -h * 0.82);
-      ctx.lineTo(w * 0.55, -h * 0.42);
-      ctx.lineTo(0, h * 0.15);
-      ctx.lineTo(-w * 0.45, -h * 0.3);
-      ctx.closePath();
-      ctx.fill();
     } else {
       const w = scale * 0.82;
       const h = scale * 0.96;
 
-      const pulse = 0.28 + 0.12 * Math.sin(this.clockTime * 5);
-      const glow = ctx.createRadialGradient(0, 0, scale * 0.15, 0, 0, scale * 0.9);
-      glow.addColorStop(0, `rgba(239, 68, 68, ${pulse.toFixed(3)})`);
-      glow.addColorStop(1, 'rgba(239, 68, 68, 0)');
-      ctx.fillStyle = glow;
+      const pulse = 0.25 + 0.12 * Math.sin(this.clockTime * 5);
+      ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
       ctx.beginPath();
-      ctx.arc(0, 0, scale * 0.9, 0, Math.PI * 2);
+      ctx.arc(0, 0, scale * 0.78, 0, Math.PI * 2);
       ctx.fill();
 
-      // Glossy clearcoat red steel jerrycan
-      const canGrad = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
-      canGrad.addColorStop(0, '#FCA5A5');
-      canGrad.addColorStop(0.24, '#EF4444');
-      canGrad.addColorStop(0.68, '#B91C1C');
-      canGrad.addColorStop(1, '#450A0A');
-      ctx.fillStyle = canGrad;
+      ctx.fillStyle = '#DC2626';
       ctx.strokeStyle = '#450A0A';
       ctx.lineWidth = Math.max(2, scale * 0.065);
       ctx.beginPath();
@@ -3208,23 +2651,17 @@ export class HillClimbEngine {
       ctx.fill();
       ctx.stroke();
 
-      // Glossy specular top highlight bar
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
-      ctx.beginPath();
-      ctx.roundRect(-w * 0.38, -h * 0.44, w * 0.76, h * 0.1, 2);
-      ctx.fill();
-
       ctx.fillStyle = '#F8FAFC';
       ctx.beginPath();
-      ctx.roundRect(-w * 0.28, -h * 0.32, w * 0.34, h * 0.12, 2);
+      ctx.roundRect(-w * 0.28, -h * 0.36, w * 0.34, h * 0.14, 2);
       ctx.fill();
 
-      ctx.fillStyle = createPbrMetalGradient(ctx, w * 0.14, -h * 0.62, w * 0.36, -h * 0.46, this.pbrLight, '#FACC15');
+      ctx.fillStyle = '#FACC15';
       ctx.beginPath();
       ctx.roundRect(w * 0.14, -h * 0.62, w * 0.22, h * 0.16, 2);
       ctx.fill();
 
-      ctx.strokeStyle = '#FEE2E2';
+      ctx.strokeStyle = '#FCA5A5';
       ctx.lineWidth = Math.max(1.5, scale * 0.055);
       ctx.beginPath();
       ctx.moveTo(-w * 0.24, -h * 0.04);
@@ -3293,39 +2730,17 @@ export class HillClimbEngine {
     }
     if (this.hasShield && !this.crashed) {
       ctx.save();
-      const sr = scale * 1.95;
-      const scy = cy - scale * 0.25;
-      const shieldGrad = ctx.createRadialGradient(
-        cx - sr * 0.28,
-        scy - sr * 0.28,
-        sr * 0.15,
-        cx,
-        scy,
-        sr
-      );
-      shieldGrad.addColorStop(0, 'rgba(209, 250, 229, 0.04)');
-      shieldGrad.addColorStop(0.68, 'rgba(16, 185, 129, 0.10)');
-      shieldGrad.addColorStop(0.92, 'rgba(52, 211, 153, 0.36)');
-      shieldGrad.addColorStop(1, 'rgba(167, 243, 208, 0.62)');
-      ctx.fillStyle = shieldGrad;
-      ctx.strokeStyle = 'rgba(110, 231, 183, 0.78)';
-      ctx.lineWidth = 2.4;
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.72)';
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(cx, scy, sr, 0, Math.PI * 2);
+      ctx.arc(cx, cy - scale * 0.25, scale * 1.95, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
-
-      // Specular dome Fresnel highlight arc
-      ctx.strokeStyle = 'rgba(236, 253, 245, 0.68)';
-      ctx.lineWidth = Math.max(1.6, scale * 0.06);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(cx, scy, sr * 0.88, -Math.PI * 0.82, -Math.PI * 0.44);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 1. Suspension struts (slimmer fork tubes for Cycle, twin anodized coil-overs for cars/trucks)
+    // 1. Suspension struts (slimmer fork tubes for Cycle, twin coil-overs for cars/trucks)
     if (this.vehicleId !== 'cycle') {
       for (let i = 0; i < 2; i++) {
         const mx = this.x + offsets[i] * cosA;
@@ -3336,27 +2751,9 @@ export class HillClimbEngine {
         const wsy = wy2sy(this.wheels[i].worldY);
 
         ctx.save();
-        const strutGrad = createPbrMetalGradient(
-          ctx,
-          msx - scale * 0.1,
-          msy,
-          wsx + scale * 0.1,
-          wsy,
-          this.pbrLight,
-          '#64748B'
-        );
-        // Dark damper housing
-        ctx.strokeStyle = '#0F172A';
-        ctx.lineWidth = Math.max(3.6, scale * 0.17);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = Math.max(3, scale * 0.14);
         ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(msx, msy);
-        ctx.lineTo(wsx, wsy);
-        ctx.stroke();
-
-        // Brushed steel piston shaft
-        ctx.strokeStyle = strutGrad;
-        ctx.lineWidth = Math.max(2.2, scale * 0.1);
         ctx.beginPath();
         ctx.moveTo(msx, msy);
         ctx.lineTo(wsx, wsy);
@@ -3368,62 +2765,27 @@ export class HillClimbEngine {
         const nx = -dy / len;
         const ny = dx / len;
         const coils = 5;
-
-        // Shadow pass under anodized coil spring
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = 'rgba(2, 6, 23, 0.55)';
-        ctx.lineWidth = Math.max(2.4, scale * 0.105);
+        ctx.strokeStyle = this.customization.accentColor;
+        ctx.lineWidth = Math.max(1.8, scale * 0.075);
         ctx.beginPath();
         for (let c = 0; c <= coils; c++) {
           const t = 0.18 + (c / coils) * 0.64;
           const side = c % 2 === 0 ? -1 : 1;
-          const amp = c === 0 || c === coils ? 0 : scale * 0.125;
+          const amp = c === 0 || c === coils ? 0 : scale * 0.12;
           const px = msx + dx * t + nx * side * amp;
           const py = msy + dy * t + ny * side * amp;
           if (c === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
         ctx.stroke();
-
-        // Anodized metallic coil spring
-        const coilGrad = createPbrMetalGradient(
-          ctx,
-          msx,
-          msy,
-          wsx,
-          wsy,
-          this.pbrLight,
-          this.customization.accentColor
-        );
-        ctx.strokeStyle = coilGrad;
-        ctx.lineWidth = Math.max(1.8, scale * 0.075);
-        ctx.stroke();
-
-        // Specular glint ticks along spring outer crests
-        ctx.strokeStyle = rgbaFromHex(this.pbrLight.specColor, 0.52);
-        ctx.lineWidth = Math.max(0.8, scale * 0.025);
-        for (let c = 1; c < coils; c++) {
-          const t = 0.18 + (c / coils) * 0.64;
-          const side = c % 2 === 0 ? -1 : 1;
-          const px = msx + dx * t + nx * side * scale * 0.125;
-          const py = msy + dy * t + ny * side * scale * 0.125;
-          ctx.beginPath();
-          ctx.moveTo(px - nx * scale * 0.03, py - ny * scale * 0.03);
-          ctx.lineTo(px, py);
-          ctx.stroke();
-        }
         ctx.restore();
       }
     } else {
-      // Sleek anodized bicycle fork & rear stays connecting frame to axles
+      // Sleek front bicycle fork & rear stays connecting frame to axles
       const seatAnchorX = this.x - 0.18 * cosA - 0.34 * sinA;
       const seatAnchorY = this.y - 0.18 * sinA + 0.34 * cosA;
       const stemAnchorX = this.x + 0.56 * cosA - 0.42 * sinA;
       const stemAnchorY = this.y + 0.56 * sinA + 0.42 * cosA;
-      const seatSX = wx2sx(seatAnchorX);
-      const seatSY = wy2sy(seatAnchorY);
-      const stemSX = wx2sx(stemAnchorX);
-      const stemSY = wy2sy(stemAnchorY);
       const rearWsx = wx2sx(this.wheels[0].worldX);
       const rearWsy = wy2sy(this.wheels[0].worldY);
       const frontWsx = wx2sx(this.wheels[1].worldX);
@@ -3431,56 +2793,18 @@ export class HillClimbEngine {
 
       ctx.save();
       ctx.lineCap = 'round';
-      ctx.strokeStyle = '#0F172A';
-      ctx.lineWidth = Math.max(3, scale * 0.115);
+      ctx.strokeStyle = this.customization.primaryColor;
+      ctx.lineWidth = Math.max(2.2, scale * 0.085);
       ctx.beginPath();
-      ctx.moveTo(seatSX, seatSY);
+      ctx.moveTo(wx2sx(seatAnchorX), wy2sy(seatAnchorY));
       ctx.lineTo(rearWsx, rearWsy);
       ctx.stroke();
 
-      ctx.strokeStyle = createPbrMetalGradient(
-        ctx,
-        seatSX,
-        seatSY,
-        rearWsx,
-        rearWsy,
-        this.pbrLight,
-        this.customization.primaryColor
-      );
-      ctx.lineWidth = Math.max(2.1, scale * 0.082);
+      ctx.strokeStyle = this.customization.accentColor;
+      ctx.lineWidth = Math.max(2.4, scale * 0.095);
       ctx.beginPath();
-      ctx.moveTo(seatSX, seatSY);
-      ctx.lineTo(rearWsx, rearWsy);
-      ctx.stroke();
-
-      ctx.strokeStyle = '#0F172A';
-      ctx.lineWidth = Math.max(3.2, scale * 0.125);
-      ctx.beginPath();
-      ctx.moveTo(stemSX, stemSY);
+      ctx.moveTo(wx2sx(stemAnchorX), wy2sy(stemAnchorY));
       ctx.lineTo(frontWsx, frontWsy);
-      ctx.stroke();
-
-      ctx.strokeStyle = createPbrMetalGradient(
-        ctx,
-        stemSX,
-        stemSY,
-        frontWsx,
-        frontWsy,
-        this.pbrLight,
-        this.customization.accentColor
-      );
-      ctx.lineWidth = Math.max(2.3, scale * 0.092);
-      ctx.beginPath();
-      ctx.moveTo(stemSX, stemSY);
-      ctx.lineTo(frontWsx, frontWsy);
-      ctx.stroke();
-
-      // Chrome fork stanchion glint
-      ctx.strokeStyle = rgbaFromHex(this.pbrLight.specColor, 0.55);
-      ctx.lineWidth = Math.max(0.9, scale * 0.025);
-      ctx.beginPath();
-      ctx.moveTo(stemSX + (frontWsx - stemSX) * 0.45, stemSY + (frontWsy - stemSY) * 0.45);
-      ctx.lineTo(stemSX + (frontWsx - stemSX) * 0.72, stemSY + (frontWsy - stemSY) * 0.72);
       ctx.stroke();
       ctx.restore();
     }
@@ -3594,11 +2918,7 @@ export class HillClimbEngine {
 
     ctx.save();
     ctx.translate(hx + lean, y);
-    const helmGrad = ctx.createRadialGradient(-0.08, -0.09, 0.02, 0, 0, 0.24);
-    helmGrad.addColorStop(0, mixColorHex(helmetColor, this.pbrLight.specColor, 0.65));
-    helmGrad.addColorStop(0.55, helmetColor);
-    helmGrad.addColorStop(1, mixColorHex(helmetColor, '#020617', 0.45));
-    ctx.fillStyle = helmGrad;
+    ctx.fillStyle = helmetColor;
     ctx.strokeStyle = '#0F172A';
     ctx.lineWidth = 0.055;
     ctx.beginPath();
@@ -3606,14 +2926,9 @@ export class HillClimbEngine {
     ctx.fill();
     ctx.stroke();
 
-    // Clearcoat sky-reflecting helmet visor
-    ctx.fillStyle = createPbrGlassGradient(ctx, 0.02, -0.1, 0.23, 0.04, this.pbrLight);
+    ctx.fillStyle = '#38BDF8';
     ctx.beginPath();
     ctx.roundRect(0.02, -0.1, 0.21, 0.13, 0.04);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.beginPath();
-    ctx.ellipse(-0.06, -0.11, 0.06, 0.03, -0.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -3740,62 +3055,11 @@ export class HillClimbEngine {
     botY: number,
     color = this.customization.primaryColor
   ): CanvasGradient {
-    return createPbrBodyFill(
-      ctx,
-      topY,
-      botY,
-      color,
-      VEHICLE_PBR[this.vehicleId],
-      this.pbrLight,
-      this.angle
-    );
-  }
-
-  private applyVehiclePbrFinish(
-    ctx: CanvasRenderingContext2D,
-    xMin: number,
-    xMax: number,
-    yMin: number,
-    yMax: number
-  ): void {
-    applyPbrSurfaceLayers(
-      ctx,
-      xMin,
-      xMax,
-      yMin,
-      yMax,
-      VEHICLE_PBR[this.vehicleId],
-      this.pbrLight,
-      this.angle,
-      this.pbr,
-      this.vehicleWetness
-    );
-  }
-
-  private fillCarbonRect(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    r = 0
-  ): void {
-    ctx.beginPath();
-    if (r > 0) ctx.roundRect(x, y, w, h, r);
-    else ctx.rect(x, y, w, h);
-    ctx.fillStyle = '#0F172A';
-    ctx.fill();
-    if (this.pbr.carbonWeave) {
-      ctx.save();
-      ctx.scale(0.022, 0.022);
-      ctx.globalAlpha = 0.85;
-      ctx.fillStyle = this.pbr.carbonWeave;
-      ctx.fillRect(x / 0.022, y / 0.022, w / 0.022, h / 0.022);
-      ctx.restore();
-    }
-    // Glossy clearcoat rim on carbon fiber part
-    ctx.fillStyle = rgbaFromHex(this.pbrLight.specColor, 0.22 * this.pbrLight.intensity);
-    ctx.fillRect(x, y, w, Math.max(0.02, h * 0.16));
+    const grad = ctx.createLinearGradient(0, topY, 0, botY);
+    grad.addColorStop(0, lerpHex(color, '#FFFFFF', 0.28));
+    grad.addColorStop(0.42, color);
+    grad.addColorStop(1, lerpHex(color, '#020617', 0.34));
+    return grad;
   }
 
   private drawJeepBody(ctx: CanvasRenderingContext2D): void {
@@ -3835,25 +3099,13 @@ export class HillClimbEngine {
     ctx.fillStyle = this.createMetallicFill(ctx, -0.56, 0.12);
     ctx.fill();
     this.drawDecalInsideCurrentPath(ctx, -1.44, 1.48, -0.56, 0.12);
-    traceJeepBody();
-    this.applyVehiclePbrFinish(ctx, -1.44, 1.48, -0.56, 0.12);
 
     traceJeepBody();
     ctx.strokeStyle = '#1E293B';
     ctx.lineWidth = 0.065;
     ctx.stroke();
 
-    // Door panel seam & machined handle
-    ctx.strokeStyle = 'rgba(2, 6, 23, 0.42)';
-    ctx.lineWidth = 0.032;
-    ctx.beginPath();
-    ctx.moveTo(-0.18, -0.5);
-    ctx.lineTo(-0.18, 0.08);
-    ctx.stroke();
-    ctx.fillStyle = createPbrMetalGradient(ctx, -0.05, -0.32, 0.14, -0.26, this.pbrLight);
-    ctx.fillRect(-0.05, -0.32, 0.18, 0.06);
-
-    // Taillight & glowing PBR headlight lens
+    // Taillight & glowing headlight
     ctx.fillStyle = '#EF4444';
     ctx.beginPath();
     ctx.roundRect(-1.44, -0.42, 0.1, 0.18, 0.03);
@@ -3863,12 +3115,11 @@ export class HillClimbEngine {
     ctx.beginPath();
     ctx.arc(1.42, -0.28, 0.1, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(1.4, -0.31, 0.04, 0, Math.PI * 2);
-    ctx.fill();
 
-    this.fillCarbonRect(ctx, -1.62, -0.62, 0.24, 0.62, 0.07);
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.roundRect(-1.62, -0.62, 0.24, 0.62, 0.07);
+    ctx.fill();
   }
 
   private drawCycleBody(ctx: CanvasRenderingContext2D): void {
@@ -3897,11 +3148,9 @@ export class HillClimbEngine {
     ctx.fillStyle = this.createMetallicFill(ctx, -0.42, 0.05);
     ctx.fill();
     this.drawDecalInsideCurrentPath(ctx, -0.18, 0.54, -0.42, 0.05);
-    traceFramePanel();
-    this.applyVehiclePbrFinish(ctx, -0.18, 0.54, -0.42, 0.05);
 
-    ctx.strokeStyle = createPbrMetalGradient(ctx, -0.88, -0.44, 0.54, 0.06, this.pbrLight, this.customization.primaryColor);
-    ctx.lineWidth = 0.088;
+    ctx.strokeStyle = this.customization.primaryColor;
+    ctx.lineWidth = 0.085;
     ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(-0.88, 0.02);
@@ -3981,8 +3230,6 @@ export class HillClimbEngine {
     ctx.fillStyle = this.createMetallicFill(ctx, -0.78, -0.22);
     ctx.fill();
     this.drawDecalInsideCurrentPath(ctx, -0.92, 0.75, -0.78, -0.22);
-    traceMotoBody();
-    this.applyVehiclePbrFinish(ctx, -0.92, 0.75, -0.78, -0.22);
 
     traceMotoBody();
     ctx.strokeStyle = '#0F172A';
@@ -4018,8 +3265,8 @@ export class HillClimbEngine {
     ctx.fill();
     ctx.stroke();
 
-    // Tinted PBR SUV side windows reflecting stage sky
-    ctx.fillStyle = createPbrGlassGradient(ctx, -1.14, -1.12, 0.36, -0.64, this.pbrLight);
+    // Tinted SUV side windows with glass sheen
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
     ctx.beginPath();
     ctx.roundRect(-1.14, -1.12, 0.62, 0.48, 0.05);
     ctx.roundRect(-0.42, -1.12, 0.78, 0.48, 0.05);
@@ -4042,34 +3289,31 @@ export class HillClimbEngine {
     ctx.fillStyle = this.createMetallicFill(ctx, -0.56, 0.14);
     ctx.fill();
     this.drawDecalInsideCurrentPath(ctx, -1.42, 1.52, -0.56, 0.14);
-    traceTharBody();
-    this.applyVehiclePbrFinish(ctx, -1.42, 1.52, -0.56, 0.14);
 
-    // Powder-coated carbon-textured off-road wheel arches
-    this.fillCarbonRect(ctx, -1.54, -0.2, 0.76, 0.26, 0.08);
-    this.fillCarbonRect(ctx, 0.86, -0.2, 0.72, 0.26, 0.08);
+    // Flared black off-road wheel arches
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.roundRect(-1.54, -0.2, 0.76, 0.26, 0.08);
+    ctx.roundRect(0.86, -0.2, 0.72, 0.26, 0.08);
+    ctx.fill();
 
     traceTharBody();
     ctx.strokeStyle = '#0F172A';
     ctx.lineWidth = 0.068;
     ctx.stroke();
 
-    // Panel seam & off-road hinges/rivets
-    drawPbrRivets(ctx, [[-1.3, -0.45], [-1.3, -0.15], [0.5, -0.45], [0.5, -0.15]], 0.025);
-
     // Iconic slatted front grille + steel bullbar + rear spare wheel
-    ctx.fillStyle = createPbrMetalGradient(ctx, 1.38, -0.46, 1.52, -0.14, this.pbrLight, '#334155');
+    ctx.fillStyle = '#1E293B';
     ctx.fillRect(1.38, -0.46, 0.14, 0.32);
-    this.fillCarbonRect(ctx, -1.66, -0.82, 0.24, 0.72, 0.08);
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.roundRect(-1.66, -0.82, 0.24, 0.72, 0.08);
+    ctx.fill();
 
     // Round LED halo headlight & red taillight
     ctx.fillStyle = '#FEF08A';
     ctx.beginPath();
     ctx.arc(1.46, -0.34, 0.095, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(1.44, -0.36, 0.04, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#EF4444';
     ctx.fillRect(-1.44, -0.44, 0.08, 0.18);
@@ -4112,8 +3356,6 @@ export class HillClimbEngine {
     ctx.fillStyle = this.createMetallicFill(ctx, -0.52, 0.12);
     ctx.fill();
     this.drawDecalInsideCurrentPath(ctx, -1.48, 1.56, -0.52, 0.12);
-    traceBuggyBody();
-    this.applyVehiclePbrFinish(ctx, -1.48, 1.56, -0.52, 0.12);
 
     traceBuggyBody();
     ctx.strokeStyle = '#0F172A';
@@ -4155,14 +3397,13 @@ export class HillClimbEngine {
     ctx.fillStyle = this.createMetallicFill(ctx, -1.5, 0.12);
     ctx.fill();
     this.drawDecalInsideCurrentPath(ctx, -2.12, 2.16, -1.5, 0.12);
-    traceBusBody();
-    this.applyVehiclePbrFinish(ctx, -2.12, 2.16, -1.5, 0.12);
 
-    // Lower dark carbon/steel chassis skirt
-    this.fillCarbonRect(ctx, -2.04, -0.16, 4.1, 0.24, 0.02);
+    // Lower dark chassis skirt
+    ctx.fillStyle = '#1E293B';
+    ctx.fillRect(-2.04, -0.16, 4.1, 0.24);
 
-    // Panoramic tinted PBR glass windows reflecting actual stage sky
-    ctx.fillStyle = createPbrGlassGradient(ctx, -1.92, -1.28, 2.04, -0.64, this.pbrLight);
+    // Panoramic tinted passenger & driver windows
+    ctx.fillStyle = '#0F172A';
     ctx.beginPath();
     ctx.roundRect(-1.92, -1.28, 0.66, 0.56, 0.06);
     ctx.roundRect(-1.16, -1.28, 0.66, 0.56, 0.06);
@@ -4171,14 +3412,14 @@ export class HillClimbEngine {
     ctx.roundRect(1.16, -1.28, 0.88, 0.64, 0.08);
     ctx.fill();
 
-    // Window crisp diagonal reflection sheen
-    ctx.fillStyle = rgbaFromHex(this.pbrLight.specColor, 0.28 * this.pbrLight.intensity + 0.06);
+    // Subtle glass sheen across windows
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.25)';
     ctx.beginPath();
-    ctx.roundRect(-1.88, -1.24, 0.58, 0.14, 0.04);
-    ctx.roundRect(-1.12, -1.24, 0.58, 0.14, 0.04);
-    ctx.roundRect(-0.36, -1.24, 0.58, 0.14, 0.04);
-    ctx.roundRect(0.4, -1.24, 0.58, 0.14, 0.04);
-    ctx.roundRect(1.2, -1.24, 0.78, 0.18, 0.04);
+    ctx.roundRect(-1.88, -1.24, 0.58, 0.18, 0.04);
+    ctx.roundRect(-1.12, -1.24, 0.58, 0.18, 0.04);
+    ctx.roundRect(-0.36, -1.24, 0.58, 0.18, 0.04);
+    ctx.roundRect(0.4, -1.24, 0.58, 0.18, 0.04);
+    ctx.roundRect(1.2, -1.24, 0.78, 0.22, 0.04);
     ctx.fill();
 
     // Bus driver inside front cab
@@ -4239,11 +3480,9 @@ export class HillClimbEngine {
     ctx.fillStyle = this.createMetallicFill(ctx, -1.06, 0.12);
     ctx.fill();
     this.drawDecalInsideCurrentPath(ctx, -1.55, 1.62, -1.06, 0.12);
-    traceMonsterBody();
-    this.applyVehiclePbrFinish(ctx, -1.55, 1.62, -1.06, 0.12);
 
-    // Stage-reflective PBR cab window
-    ctx.fillStyle = createPbrGlassGradient(ctx, -0.34, -0.96, 0.64, -0.58, this.pbrLight);
+    // Cab window
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
     ctx.beginPath();
     ctx.moveTo(-0.24, -0.96);
     ctx.lineTo(0.46, -0.96);
@@ -4298,29 +3537,28 @@ export class HillClimbEngine {
     ctx.fillStyle = this.createMetallicFill(ctx, -0.92, 0.08);
     ctx.fill();
     this.drawDecalInsideCurrentPath(ctx, -1.68, 1.72, -0.92, 0.08);
-    traceBugattiBody();
-    this.applyVehiclePbrFinish(ctx, -1.68, 1.72, -0.92, 0.08);
 
-    // Exposed carbon-fiber aero splitter & rear diffuser
-    this.fillCarbonRect(ctx, -1.62, -0.04, 3.28, 0.12, 0.02);
+    // Carbon lower aero splitter & rear diffuser
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(-1.62, -0.04, 3.28, 0.12);
 
-    // Signature Bugatti C-curve intake & brushed metallic trim
-    ctx.strokeStyle = createPbrMetalGradient(ctx, -0.18, -0.76, 0.18, -0.08, this.pbrLight, this.customization.accentColor);
-    ctx.lineWidth = 0.085;
+    // Signature Bugatti C-curve intake & two-tone rear contrast
+    ctx.strokeStyle = this.customization.accentColor;
+    ctx.lineWidth = 0.08;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.arc(-0.18, -0.42, 0.34, -Math.PI * 0.42, Math.PI * 0.42);
     ctx.stroke();
 
-    // Teardrop glossy PBR tinted cockpit canopy reflecting stage sky
-    ctx.fillStyle = createPbrGlassGradient(ctx, -0.56, -0.84, 0.54, -0.52, this.pbrLight);
+    // Teardrop glossy tinted cockpit canopy
+    ctx.fillStyle = '#0F172A';
     ctx.beginPath();
     ctx.moveTo(-0.56, -0.52);
     ctx.quadraticCurveTo(-0.22, -0.84, 0.08, -0.82);
     ctx.lineTo(0.54, -0.52);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = rgbaFromHex(this.pbrLight.specColor, 0.42 * this.pbrLight.intensity + 0.1);
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.38)';
     ctx.beginPath();
     ctx.moveTo(-0.34, -0.58);
     ctx.quadraticCurveTo(-0.12, -0.78, 0.06, -0.76);
@@ -4347,8 +3585,8 @@ export class HillClimbEngine {
     // Commander peeking out of hatch
     this.drawDriver(ctx, this.vehicle.headOffsetX, this.vehicle.headOffsetY, '#E2E8F0');
 
-    // Brushed steel cannon barrel
-    ctx.fillStyle = createPbrMetalGradient(ctx, 0.45, -1.04, 0.45, -0.86, this.pbrLight, '#475569');
+    // Cannon barrel
+    ctx.fillStyle = '#334155';
     ctx.strokeStyle = '#0F172A';
     ctx.lineWidth = 0.05;
     ctx.beginPath();
@@ -4356,17 +3594,14 @@ export class HillClimbEngine {
     ctx.fill();
     ctx.stroke();
 
-    // Rolled armor steel turret
+    // Turret
+    ctx.fillStyle = this.createMetallicFill(ctx, -1.16, -0.72);
     ctx.beginPath();
     ctx.roundRect(-0.72, -1.16, 1.26, 0.44, 0.14);
-    ctx.fillStyle = this.createMetallicFill(ctx, -1.16, -0.72);
     ctx.fill();
-    this.applyVehiclePbrFinish(ctx, -0.72, 0.54, -1.16, -0.72);
-    ctx.strokeStyle = '#0F172A';
     ctx.stroke();
-    drawPbrRivets(ctx, [[-0.58, -1.05], [-0.25, -1.05], [0.08, -1.05], [0.4, -1.05]], 0.026);
 
-    // Armored Hull with rolled-steel pitting & rivets
+    // Armored Hull
     const traceHull = () => {
       ctx.beginPath();
       ctx.moveTo(-1.62, -0.18);
@@ -4382,18 +3617,11 @@ export class HillClimbEngine {
     ctx.fillStyle = this.createMetallicFill(ctx, -0.68, 0.08);
     ctx.fill();
     this.drawDecalInsideCurrentPath(ctx, -1.62, 1.66, -0.68, 0.08);
-    traceHull();
-    this.applyVehiclePbrFinish(ctx, -1.62, 1.66, -0.68, 0.08);
 
     traceHull();
     ctx.strokeStyle = '#0F172A';
     ctx.lineWidth = 0.07;
     ctx.stroke();
-
-    drawPbrRivets(ctx, [
-      [-1.25, -0.56], [-0.75, -0.56], [-0.25, -0.56], [0.25, -0.56], [0.75, -0.56], [1.22, -0.56],
-      [-1.25, -0.06], [-0.65, -0.06], [0.0, -0.06], [0.65, -0.06], [1.22, -0.06],
-    ], 0.028);
 
     ctx.fillStyle = '#FEF08A';
     ctx.beginPath();
@@ -4405,8 +3633,11 @@ export class HillClimbEngine {
     // Open-wheel F1 Driver Helmet inside cockpit
     this.drawDriver(ctx, this.vehicle.headOffsetX, this.vehicle.headOffsetY, '#FACC15');
 
-    // Tall carbon-fiber rear DRS wing & endplate
-    this.fillCarbonRect(ctx, -1.82, -0.84, 0.42, 0.42, 0.04);
+    // Tall rear DRS wing & endplate
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.roundRect(-1.82, -0.84, 0.42, 0.42, 0.04);
+    ctx.fill();
     ctx.fillStyle = this.customization.accentColor;
     ctx.fillRect(-1.8, -0.82, 0.36, 0.12);
 
@@ -4430,15 +3661,16 @@ export class HillClimbEngine {
     ctx.fillStyle = this.createMetallicFill(ctx, -0.88, 0.08);
     ctx.fill();
     this.drawDecalInsideCurrentPath(ctx, -1.48, 1.86, -0.88, 0.08);
-    traceF1Body();
-    this.applyVehiclePbrFinish(ctx, -1.48, 1.86, -0.88, 0.08);
 
-    // Carbon sidepod air intake & ground-effect floor bargeboard
-    this.fillCarbonRect(ctx, -1.44, -0.02, 2.75, 0.1, 0);
-    this.fillCarbonRect(ctx, 0.28, -0.42, 0.24, 0.26, 0.06);
+    // Sidepod air intake & floor bargeboard
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(-1.44, -0.02, 2.75, 0.1);
+    ctx.beginPath();
+    ctx.roundRect(0.28, -0.42, 0.24, 0.26, 0.06);
+    ctx.fill();
 
-    // Brushed Titanium Halo cockpit bar
-    ctx.strokeStyle = createPbrMetalGradient(ctx, -0.36, -0.82, 0.32, -0.46, this.pbrLight, '#94A3B8');
+    // Titanium Halo cockpit bar
+    ctx.strokeStyle = '#334155';
     ctx.lineWidth = 0.075;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -4446,8 +3678,11 @@ export class HillClimbEngine {
     ctx.quadraticCurveTo(0.02, -0.82, 0.32, -0.46);
     ctx.stroke();
 
-    // Multi-plane carbon-fiber front aero wing & endplate
-    this.fillCarbonRect(ctx, 1.5, -0.18, 0.44, 0.24, 0.04);
+    // Multi-plane front aero wing & endplate
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.roundRect(1.5, -0.18, 0.44, 0.24, 0.04);
+    ctx.fill();
     ctx.fillStyle = this.customization.accentColor;
     ctx.fillRect(1.56, -0.15, 0.34, 0.08);
 
@@ -4481,40 +3716,18 @@ export class HillClimbEngine {
     ctx.translate(cx, cy);
     ctx.rotate(angle);
 
-    // Outer rubber track belt pill with vulcanized grain + articulated steel track lugs
+    // Outer rubber track belt pill
     const beltW = span + radiusPx * 2.1;
     const beltH = radiusPx * 2.05;
-    const beltGrad = ctx.createLinearGradient(0, -beltH / 2, 0, beltH / 2);
-    beltGrad.addColorStop(0, '#334155');
-    beltGrad.addColorStop(0.5, '#1E293B');
-    beltGrad.addColorStop(1, '#020617');
-    ctx.fillStyle = beltGrad;
+    ctx.fillStyle = '#1E293B';
     ctx.strokeStyle = '#020617';
     ctx.lineWidth = Math.max(2.5, radiusPx * 0.22);
     ctx.beginPath();
     ctx.roundRect(-beltW / 2, -beltH / 2, beltW, beltH, beltH / 2);
     ctx.fill();
-    if (this.pbr.rubberGrain) {
-      ctx.save();
-      ctx.clip();
-      ctx.globalAlpha = 0.5;
-      ctx.fillStyle = this.pbr.rubberGrain;
-      ctx.fillRect(-beltW / 2, -beltH / 2, beltW, beltH);
-      ctx.restore();
-    }
     ctx.stroke();
 
-    // Animated steel grouser track links running around belt perimeter
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
-    ctx.lineWidth = Math.max(1.8, radiusPx * 0.14);
-    ctx.setLineDash([Math.max(4, radiusPx * 0.26), Math.max(4, radiusPx * 0.22)]);
-    ctx.lineDashOffset = spinAngle * radiusPx;
-    ctx.beginPath();
-    ctx.roundRect(-beltW / 2, -beltH / 2, beltW, beltH, beltH / 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // 4 inner road wheels spinning with brushed metallic bevels
+    // 4 inner road wheels spinning
     const count = 4;
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
@@ -4522,7 +3735,7 @@ export class HillClimbEngine {
       ctx.save();
       ctx.translate(wx, 0);
       ctx.rotate(spinAngle);
-      ctx.fillStyle = createPbrMetalGradient(ctx, -radiusPx * 0.62, -radiusPx * 0.62, radiusPx * 0.62, radiusPx * 0.62, this.pbrLight, '#94A3B8');
+      ctx.fillStyle = '#94A3B8';
       ctx.strokeStyle = '#0F172A';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -4530,13 +3743,9 @@ export class HillClimbEngine {
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#0F172A';
-      ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.28, 0, Math.PI * 2);
-      ctx.fill();
       ctx.fillStyle = this.customization.accentColor;
       ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.19, 0, Math.PI * 2);
+      ctx.arc(0, 0, radiusPx * 0.22, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -4556,204 +3765,72 @@ export class HillClimbEngine {
     ctx.rotate(spinAngle);
 
     if (this.vehicleId === 'cycle') {
-      // Mountain bicycle knobby slim tire with PBR vulcanized rubber sheen + brushed alloy rim & steel spokes
+      // Mountain bicycle knobby slim tire + 10 thin silver wire spokes
+      ctx.fillStyle = '#1E293B';
       ctx.strokeStyle = '#020617';
-      ctx.lineWidth = Math.max(2.4, radiusPx * 0.18);
+      ctx.lineWidth = Math.max(2, radiusPx * 0.14);
       ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.94, 0, Math.PI * 2);
+      ctx.arc(0, 0, radiusPx * 0.96, 0, Math.PI * 2);
       ctx.stroke();
 
-      const cTireGrad = ctx.createRadialGradient(
-        -radiusPx * 0.25,
-        -radiusPx * 0.25,
-        radiusPx * 0.72,
-        0,
-        0,
-        radiusPx
-      );
-      cTireGrad.addColorStop(0, '#475569');
-      cTireGrad.addColorStop(0.55, '#1E293B');
-      cTireGrad.addColorStop(1, '#090D16');
-      ctx.strokeStyle = cTireGrad;
-      ctx.lineWidth = Math.max(1.8, radiusPx * 0.125);
-      ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.94, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Subtle knobby tread dashes
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
-      ctx.lineWidth = Math.max(1.4, radiusPx * 0.09);
-      ctx.setLineDash([radiusPx * 0.18, radiusPx * 0.16]);
-      ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 1.0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Brushed alloy rim hoop (stage-lit)
-      const cRimGrad = createPbrMetalGradient(
-        ctx,
-        -radiusPx * 0.82,
-        -radiusPx * 0.82,
-        radiusPx * 0.82,
-        radiusPx * 0.82,
-        this.pbrLight,
-        '#E2E8F0'
-      );
-      ctx.strokeStyle = cRimGrad;
-      ctx.lineWidth = Math.max(1.5, radiusPx * 0.085);
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = Math.max(1.2, radiusPx * 0.08);
       ctx.beginPath();
       ctx.arc(0, 0, radiusPx * 0.8, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Subtle cross-drilled disc rotor near hub
-      ctx.strokeStyle = 'rgba(203, 213, 225, 0.55)';
-      ctx.lineWidth = Math.max(1.1, radiusPx * 0.06);
-      ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.34, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // 12 tensioned stainless wire spokes
       ctx.strokeStyle = 'rgba(226, 232, 240, 0.72)';
-      ctx.lineWidth = Math.max(0.9, radiusPx * 0.036);
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
+      ctx.lineWidth = Math.max(1, radiusPx * 0.045);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * radiusPx * 0.14, Math.sin(a) * radiusPx * 0.14);
+        ctx.moveTo(0, 0);
         ctx.lineTo(Math.cos(a) * radiusPx * 0.78, Math.sin(a) * radiusPx * 0.78);
         ctx.stroke();
       }
 
-      // Anodized CNC hub cap with specular highlight
-      ctx.fillStyle = '#0F172A';
+      ctx.fillStyle = this.customization.primaryColor;
       ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.21, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = createPbrMetalGradient(
-        ctx,
-        -radiusPx * 0.16,
-        -radiusPx * 0.16,
-        radiusPx * 0.16,
-        radiusPx * 0.16,
-        this.pbrLight,
-        this.customization.primaryColor
-      );
-      ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-      ctx.beginPath();
-      ctx.arc(-radiusPx * 0.05, -radiusPx * 0.05, radiusPx * 0.04, 0, Math.PI * 2);
+      ctx.arc(0, 0, radiusPx * 0.18, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       return;
     }
 
     if (this.vehicleId === 'f1') {
-      // Wide P-Zero style F1 slick tire with PBR rubber grain, sidewall ring, carbon-ceramic rotor & center-lock nut
-      const f1TireGrad = ctx.createRadialGradient(
-        -radiusPx * 0.26,
-        -radiusPx * 0.26,
-        radiusPx * 0.15,
-        0,
-        0,
-        radiusPx
-      );
-      f1TireGrad.addColorStop(0, '#475569');
-      f1TireGrad.addColorStop(0.5, '#111827');
-      f1TireGrad.addColorStop(1, '#020617');
-      ctx.fillStyle = f1TireGrad;
+      // Wide P-Zero style F1 slick tire with accent sidewall ring
+      ctx.fillStyle = '#0F172A';
       ctx.strokeStyle = '#020617';
       ctx.lineWidth = Math.max(1.5, radiusPx * 0.08);
       ctx.beginPath();
       ctx.arc(0, 0, radiusPx, 0, Math.PI * 2);
       ctx.fill();
-      if (this.pbr.rubberGrain) {
-        ctx.save();
-        ctx.clip();
-        ctx.globalAlpha = 0.42;
-        ctx.fillStyle = this.pbr.rubberGrain;
-        ctx.fillRect(-radiusPx, -radiusPx, radiusPx * 2, radiusPx * 2);
-        ctx.restore();
-      }
-      ctx.stroke();
-
-      // Satin clearcoat sidewall glint + racing compound stripe
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
-      ctx.lineWidth = Math.max(0.9, radiusPx * 0.035);
-      ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.9, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.strokeStyle = this.customization.accentColor;
-      ctx.lineWidth = Math.max(1.9, radiusPx * 0.1);
+      ctx.lineWidth = Math.max(1.8, radiusPx * 0.1);
       ctx.beginPath();
       ctx.arc(0, 0, radiusPx * 0.76, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Recessed wheel barrel & carbon-ceramic rotor
-      ctx.fillStyle = '#0B1120';
-      ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.58, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
-      ctx.lineWidth = Math.max(1.6, radiusPx * 0.09);
-      ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.42, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = '#EF4444';
-      ctx.lineWidth = Math.max(1.8, radiusPx * 0.1);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.44, -Math.PI * 0.85, -Math.PI * 0.45);
-      ctx.stroke();
-
-      // Brushed metallic forged magnesium rim lip & aero spokes
-      const f1RimGrad = createPbrMetalGradient(
-        ctx,
-        -radiusPx * 0.56,
-        -radiusPx * 0.56,
-        radiusPx * 0.56,
-        radiusPx * 0.56,
-        this.pbrLight,
-        '#CBD5E1'
-      );
-      ctx.strokeStyle = f1RimGrad;
-      ctx.lineWidth = Math.max(1.5, radiusPx * 0.08);
+      ctx.fillStyle = '#1E293B';
       ctx.beginPath();
       ctx.arc(0, 0, radiusPx * 0.56, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.fill();
 
-      ctx.lineWidth = Math.max(1.3, radiusPx * 0.075);
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = Math.max(1.2, radiusPx * 0.09);
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * radiusPx * 0.18, Math.sin(a) * radiusPx * 0.18);
-        ctx.lineTo(Math.cos(a) * radiusPx * 0.53, Math.sin(a) * radiusPx * 0.53);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * radiusPx * 0.52, Math.sin(a) * radiusPx * 0.52);
         ctx.stroke();
       }
 
-      // Anodized center-lock wheel nut with specular dot
-      ctx.fillStyle = '#0F172A';
+      ctx.fillStyle = this.customization.primaryColor;
       ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.24, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = createPbrMetalGradient(
-        ctx,
-        -radiusPx * 0.18,
-        -radiusPx * 0.18,
-        radiusPx * 0.18,
-        radiusPx * 0.18,
-        this.pbrLight,
-        this.customization.primaryColor
-      );
-      ctx.beginPath();
-      ctx.arc(0, 0, radiusPx * 0.17, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-      ctx.beginPath();
-      ctx.arc(-radiusPx * 0.05, -radiusPx * 0.05, radiusPx * 0.042, 0, Math.PI * 2);
+      ctx.arc(0, 0, radiusPx * 0.19, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       return;
@@ -4772,9 +3849,9 @@ export class HillClimbEngine {
       }
     }
 
-    // Realistic vulcanized rubber tire with radial lighting & procedural grain
+    // Realistic rubber tire with radial lighting & tread lugs
     const tireGrad = ctx.createRadialGradient(-radiusPx * 0.25, -radiusPx * 0.25, radiusPx * 0.12, 0, 0, radiusPx);
-    tireGrad.addColorStop(0, '#526073');
+    tireGrad.addColorStop(0, '#475569');
     tireGrad.addColorStop(0.55, '#1E293B');
     tireGrad.addColorStop(1, '#020617');
     ctx.fillStyle = tireGrad;
@@ -4783,18 +3860,10 @@ export class HillClimbEngine {
     ctx.beginPath();
     ctx.arc(0, 0, radiusPx * 0.96, 0, Math.PI * 2);
     ctx.fill();
-    if (this.pbr.rubberGrain) {
-      ctx.save();
-      ctx.clip();
-      ctx.globalAlpha = 0.55;
-      ctx.fillStyle = this.pbr.rubberGrain;
-      ctx.fillRect(-radiusPx, -radiusPx, radiusPx * 2, radiusPx * 2);
-      ctx.restore();
-    }
     ctx.stroke();
 
     // Subtle rubber sidewall ridge
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.38)';
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.38)';
     ctx.lineWidth = Math.max(1, radiusPx * 0.045);
     ctx.beginPath();
     ctx.arc(0, 0, radiusPx * 0.8, 0, Math.PI * 2);
@@ -4802,37 +3871,33 @@ export class HillClimbEngine {
 
     const rimRadius = radiusPx * (this.vehicleId === 'bugatti' ? 0.64 : 0.56);
 
-    // Dark recessed wheel well + cross-drilled ventilated steel brake rotor
+    // Dark recessed wheel well + ventilated brake rotor
     ctx.fillStyle = '#0B1120';
     ctx.beginPath();
     ctx.arc(0, 0, rimRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(186, 198, 214, 0.55)';
-    ctx.lineWidth = Math.max(1.8, radiusPx * 0.1);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = Math.max(1.4, radiusPx * 0.075);
     ctx.beginPath();
     ctx.arc(0, 0, rimRadius * 0.72, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-    for (let d = 0; d < 8; d++) {
-      const da = (d / 8) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.arc(Math.cos(da) * rimRadius * 0.72, Math.sin(da) * rimRadius * 0.72, Math.max(0.8, radiusPx * 0.025), 0, Math.PI * 2);
-      ctx.fill();
-    }
 
-    // Anodized brake caliper
+    // Brake caliper accent peek
     ctx.strokeStyle = '#EF4444';
-    ctx.lineWidth = Math.max(2, radiusPx * 0.12);
+    ctx.lineWidth = Math.max(1.8, radiusPx * 0.11);
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.arc(0, 0, rimRadius * 0.74, -Math.PI * 0.85, -Math.PI * 0.45);
     ctx.stroke();
 
-    // Brushed metallic alloy outer rim lip (stage-lit!)
-    const rimGrad = createPbrMetalGradient(ctx, -rimRadius, -rimRadius, rimRadius, rimRadius, this.pbrLight, '#CBD5E1');
+    // Brushed metallic alloy outer rim lip
+    const rimGrad = ctx.createLinearGradient(-rimRadius, -rimRadius, rimRadius, rimRadius);
+    rimGrad.addColorStop(0, '#F8FAFC');
+    rimGrad.addColorStop(0.5, '#CBD5E1');
+    rimGrad.addColorStop(1, '#64748B');
     ctx.strokeStyle = rimGrad;
-    ctx.lineWidth = Math.max(1.8, radiusPx * 0.095);
+    ctx.lineWidth = Math.max(1.6, radiusPx * 0.09);
     ctx.beginPath();
     ctx.arc(0, 0, rimRadius, 0, Math.PI * 2);
     ctx.stroke();
@@ -4849,7 +3914,7 @@ export class HillClimbEngine {
       ctx.stroke();
     }
 
-    // Center cap, metallic lug nuts & specular glint
+    // Center cap & glint
     ctx.fillStyle = '#0F172A';
     ctx.beginPath();
     ctx.arc(0, 0, radiusPx * 0.21, 0, Math.PI * 2);
@@ -4858,14 +3923,7 @@ export class HillClimbEngine {
     ctx.beginPath();
     ctx.arc(0, 0, radiusPx * 0.14, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#E2E8F0';
-    for (let n = 0; n < 5; n++) {
-      const na = (n / 5) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.arc(Math.cos(na) * radiusPx * 0.25, Math.sin(na) * radiusPx * 0.25, Math.max(0.8, radiusPx * 0.028), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
     ctx.beginPath();
     ctx.arc(-radiusPx * 0.045, -radiusPx * 0.045, radiusPx * 0.045, 0, Math.PI * 2);
     ctx.fill();

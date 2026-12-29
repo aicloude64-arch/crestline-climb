@@ -26,7 +26,6 @@ import {
   getUnlockedAchievementsCount,
 } from './game/achievements';
 import { SoundEngine } from './game/audio';
-import { triggerHaptic } from './game/haptics';
 import {
   DEFAULT_CUSTOMIZATIONS,
   getUpgradeCost,
@@ -239,22 +238,6 @@ export default function App() {
   useEffect(() => {
     returnToSettingsRef.current = returnToSettings;
   }, [returnToSettings]);
-
-  // Tactile micro-haptic pulse on enabled buttons/controls
-  useEffect(() => {
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
-      const clickable = target.closest('button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href]');
-      if (clickable) {
-        triggerHaptic(saveRef.current.hapticsEnabled, 'tap');
-      }
-    };
-    window.addEventListener('pointerdown', onPointerDown, { passive: true, capture: true });
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown, { capture: true });
-    };
-  }, []);
   useEffect(() => {
     audioOpenRef.current = audioOpen;
   }, [audioOpen]);
@@ -476,14 +459,7 @@ export default function App() {
 
     const handleResize = () => {
       const rect = container.getBoundingClientRect();
-      const rawDpr = window.devicePixelRatio || 1;
-      const isCompactMobile =
-        Capacitor.isNativePlatform() ||
-        window.matchMedia('(pointer: coarse)').matches ||
-        window.innerHeight <= 520;
-      const cores = navigator.hardwareConcurrency || 8;
-      const maxDpr = isCompactMobile ? (cores <= 4 ? 1.25 : 1.5) : 2;
-      const dpr = Math.min(rawDpr, maxDpr);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       engine.resize(rect.width, rect.height, dpr);
     };
 
@@ -1302,7 +1278,9 @@ export default function App() {
           onToggleAutoPost={handleToggleAutoPost}
           onToggleGhost={handleToggleGhost}
           onPostBestScore={handlePostBestScore}
+          backLabel={returnToSettings ? 'Back to settings' : undefined}
           onClose={handleCloseLeaderboard}
+          onStartDrive={handleStartStageRun}
         />
       )}
 
@@ -1340,6 +1318,7 @@ export default function App() {
           justClaimedQuest={justClaimedQuest}
           onClaimLogin={handleClaimDailyReward}
           onClaimQuest={handleClaimQuest}
+          backLabel={returnToSettings ? 'Back to settings' : undefined}
           onClose={handleCloseDaily}
           onOpenGarage={() => {
             setDailyOpen(false);
@@ -1348,6 +1327,7 @@ export default function App() {
             setJustClaimedQuest(null);
             setGarageOpen(true);
           }}
+          onStartDrive={handleStartRun}
         />
       )}
 
@@ -1364,6 +1344,8 @@ export default function App() {
             setJustClaimedTrophy(null);
             setGarageOpen(true);
           }}
+          onStartDrive={handleStartRun}
+          backLabel={returnToSettings ? 'Back to settings' : undefined}
           onClose={handleCloseTrophy}
         />
       )}
@@ -1384,6 +1366,7 @@ export default function App() {
           onPreviewSuspension={() => soundRef.current?.playSuspensionSqueak(0.75, true)}
           onPreviewCoin={() => soundRef.current?.playCoin()}
           onPreviewMusic={() => soundRef.current?.playMusicPreview()}
+          backLabel={returnToSettings ? 'Back to settings' : undefined}
           onClose={handleCloseAudio}
         />
       )}

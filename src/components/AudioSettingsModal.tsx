@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ArrowLeft,
   Coins,
   Gauge,
   Ghost,
@@ -27,6 +28,7 @@ interface AudioSettingsModalProps {
   onPreviewSuspension: () => void;
   onPreviewCoin: () => void;
   onPreviewMusic: () => void;
+  backLabel?: string;
   onClose: () => void;
 }
 
@@ -112,6 +114,7 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
   onPreviewSuspension,
   onPreviewCoin,
   onPreviewMusic,
+  backLabel,
   onClose,
 }) => {
   return (
@@ -131,6 +134,17 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 px-4 py-1.5 sm:px-5 sm:py-2.5 short:py-1.5">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            {backLabel && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={backLabel}
+                className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-950/80 px-2 text-xs font-bold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                <span>Back</span>
+              </button>
+            )}
             <div className="flex items-baseline gap-2.5 min-w-0">
               <h2 className="font-display text-lg sm:text-2xl short:text-lg font-extrabold tracking-wide text-white whitespace-nowrap">
                 Audio & Feel
@@ -158,7 +172,7 @@ export const AudioSettingsModal: React.FC<AudioSettingsModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close audio settings"
-              className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white shadow-sm hover:bg-red-500 active:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             >
               <X className="h-5 w-5" />
             </button>
