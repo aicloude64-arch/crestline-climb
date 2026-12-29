@@ -242,32 +242,38 @@ export const STAGE_PBR: Record<StageId, StagePbrSpec> = {
   },
 };
 
+const RGB_CACHE = new Map<string, [number, number, number]>();
+
 export function parseHexRgb(hex: string): [number, number, number] {
+  const cached = RGB_CACHE.get(hex);
+  if (cached) return cached;
   const input = hex.trim();
   const rgbMatch = input.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
+  let res: [number, number, number] = [128, 128, 128];
   if (rgbMatch) {
-    return [
+    res = [
       Math.max(0, Math.min(255, Math.round(Number(rgbMatch[1])))),
       Math.max(0, Math.min(255, Math.round(Number(rgbMatch[2])))),
       Math.max(0, Math.min(255, Math.round(Number(rgbMatch[3])))),
     ];
-  }
-  const clean = input.replace('#', '');
-  if (clean.length === 3) {
-    const r = parseInt(clean[0] + clean[0], 16);
-    const g = parseInt(clean[1] + clean[1], 16);
-    const b = parseInt(clean[2] + clean[2], 16);
-    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
-      return [r, g, b];
+  } else {
+    const clean = input.replace('#', '');
+    if (clean.length === 3) {
+      const r = parseInt(clean[0] + clean[0], 16);
+      const g = parseInt(clean[1] + clean[1], 16);
+      const b = parseInt(clean[2] + clean[2], 16);
+      if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+        res = [r, g, b];
+      }
+    } else if (clean.length >= 6) {
+      const n = parseInt(clean.slice(0, 6), 16);
+      if (!Number.isNaN(n)) {
+        res = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
     }
   }
-  if (clean.length >= 6) {
-    const n = parseInt(clean.slice(0, 6), 16);
-    if (!Number.isNaN(n)) {
-      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-    }
-  }
-  return [128, 128, 128];
+  if (RGB_CACHE.size < 256) RGB_CACHE.set(hex, res);
+  return res;
 }
 
 export function mixColorHex(hexA: string, hexB: string, t: number): string {
@@ -282,7 +288,7 @@ export function mixColorHex(hexA: string, hexB: string, t: number): string {
 
 export function rgbaFromHex(hex: string, alpha: number): string {
   const [r, g, b] = parseHexRgb(hex);
-  return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
+  return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha)).toFixed(2)})`;
 }
 
 export function buildPbrLightState(
@@ -912,33 +918,10 @@ export function applyPbrSurfaceLayers(
     ctx.fillStyle = textures.brushedMetal;
     ctx.fillRect(xMin, yMin, w, h);
   }
-  if (pbr.flakeIntensity > 0.08) {
-    // Base neutral metallic micro-flake bed
-    if (textures.metalFlake) {
-      ctx.globalAlpha = pbr.flakeIntensity * (0.42 + 0.55 * light.intensity);
-      ctx.fillStyle = textures.metalFlake;
-      ctx.fillRect(xMin, yMin, w, h);
-    }
-    // Dual-lobe clearcoat flake flop shader: warm gold & cool sky flakes shimmer oppositely as the vehicle pitches!
-    const flopPhase = Math.sin(vehicleAngle * 3.2 + light.clockTime * 0.65);
-    const shiftX = flopPhase * w * 0.04;
-    const shiftY = Math.cos(vehicleAngle * 2.5) * h * 0.04;
-    if (textures.flakeWarm) {
-      ctx.save();
-      ctx.translate(shiftX, shiftY);
-      ctx.globalAlpha = Math.max(0.08, pbr.flakeIntensity * (0.36 + 0.34 * flopPhase) * light.intensity);
-      ctx.fillStyle = textures.flakeWarm;
-      ctx.fillRect(xMin - w * 0.1, yMin - h * 0.1, w * 1.2, h * 1.2);
-      ctx.restore();
-    }
-    if (textures.flakeCool) {
-      ctx.save();
-      ctx.translate(-shiftX * 1.2, -shiftY);
-      ctx.globalAlpha = Math.max(0.08, pbr.flakeIntensity * (0.36 - 0.34 * flopPhase) * light.intensity);
-      ctx.fillStyle = textures.flakeCool;
-      ctx.fillRect(xMin - w * 0.1, yMin - h * 0.1, w * 1.2, h * 1.2);
-      ctx.restore();
-    }
+  if (pbr.flakeIntensity > 0.08 && textures.metalFlake) {
+    ctx.globalAlpha = pbr.flakeIntensity * (0.45 + 0.5 * light.intensity);
+    ctx.fillStyle = textures.metalFlake;
+    ctx.fillRect(xMin, yMin, w, h);
   }
 
   // 2. Dynamic sky-to-horizon-to-ground reflection band (live environment reflection mirroring active stage!)

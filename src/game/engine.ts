@@ -2797,12 +2797,10 @@ export class HillClimbEngine {
     traceTerrainPath();
     ctx.fill();
 
-    // Photoscanned Seamless PBR Terrain with Multi-Layer Parallax Occlusion Mapping (POM)!
+    // World-locked PBR Terrain Texture (single crisp pass — smooth 60fps on mobile!)
     const photoPat = this.pbr.getPhotoTerrainPattern(ctx, this.stage.id);
-    const photoOccPat = this.pbr.getPhotoOcclusionPattern(ctx, this.stage.id);
     const bedrockPat = photoPat ?? this.pbr.getTerrainPattern(ctx, this.stage.id);
-    const microPat = this.pbr.getTerrainMicroNormal(ctx, this.stage.id);
-    if (bedrockPat || microPat || photoOccPat) {
+    if (bedrockPat || this.stage.id === 'volcano') {
       ctx.save();
       traceTerrainPath();
       ctx.clip();
@@ -2812,56 +2810,15 @@ export class HillClimbEngine {
         ? Math.max(0.68, scale / 34)
         : Math.max(0.75, scale / 26);
 
-      // POM Layer 0: Deep recessed occluded stratum shifting with camera view (genuine 3D crevice relief!)
-      if (photoOccPat) {
-        ctx.save();
-        const pomShiftX = (this.camX * scale) * 0.18;
-        const pomShiftY = (this.camY * scale) * 0.08;
-        const occScale = texScale * 1.18;
-        ctx.translate(patOriginX + pomShiftX, patOriginY - pomShiftY);
-        ctx.scale(occScale, occScale);
-        ctx.globalAlpha = 0.72;
-        ctx.fillStyle = photoOccPat;
-        ctx.fillRect(
-          (points[0].sx - (patOriginX + pomShiftX)) / occScale - 48,
-          (-(patOriginY - pomShiftY)) / occScale - 48,
-          (points[points.length - 1].sx - points[0].sx) / occScale + 128,
-          (canvasHeight + 140) / occScale
-        );
-        ctx.restore();
-      }
-
-      // POM Layer 1: Mid-depth parallax rock face (soft recessed step + depth blend)
-      if (bedrockPat && photoOccPat) {
-        ctx.save();
-        const midShiftX = (this.camX * scale) * 0.075;
-        const midShiftY = (this.camY * scale) * 0.035;
-        const midScale = texScale * 1.07;
-        ctx.translate(patOriginX + midShiftX, patOriginY - midShiftY);
-        ctx.scale(midScale, midScale);
-        ctx.globalAlpha = 0.42;
-        ctx.fillStyle = bedrockPat;
-        ctx.fillRect(
-          (points[0].sx - (patOriginX + midShiftX)) / midScale - 32,
-          (-(patOriginY - midShiftY)) / midScale - 32,
-          (points[points.length - 1].sx - points[0].sx) / midScale + 96,
-          (canvasHeight + 100) / midScale
-        );
-        ctx.restore();
-      }
-
-      // POM Layer 2: World-locked foreground photoscanned albedo (zero tire slip!)
-      ctx.save();
-      ctx.translate(patOriginX, patOriginY);
-      ctx.scale(texScale, texScale);
       if (bedrockPat) {
+        ctx.save();
+        ctx.translate(patOriginX, patOriginY);
+        ctx.scale(texScale, texScale);
         ctx.globalAlpha = photoPat
           ? this.stage.id === 'moon' || this.stage.id === 'volcano'
-            ? 0.92
-            : 0.84
-          : this.stage.id === 'volcano'
-          ? 0.92
-          : 0.85;
+            ? 0.9
+            : 0.82
+          : 0.86;
         ctx.fillStyle = bedrockPat;
         ctx.fillRect(
           (points[0].sx - patOriginX) / texScale - 16,
@@ -2869,20 +2826,10 @@ export class HillClimbEngine {
           (points[points.length - 1].sx - points[0].sx) / texScale + 64,
           (canvasHeight + 80) / texScale
         );
+        ctx.restore();
       }
-      if (microPat) {
-        ctx.globalAlpha = photoPat ? 0.24 : 0.45;
-        ctx.fillStyle = microPat;
-        ctx.fillRect(
-          (points[0].sx - patOriginX) / texScale - 16,
-          (-patOriginY) / texScale - 16,
-          (points[points.length - 1].sx - points[0].sx) / texScale + 64,
-          (canvasHeight + 80) / texScale
-        );
-      }
-      ctx.restore();
 
-      // Atmospheric depth & stage albedo harmonizer over the photoscan
+      // Atmospheric depth & stage albedo harmonizer over the texture
       const depthTint = ctx.createLinearGradient(0, points[0].sy - 30, 0, canvasHeight);
       depthTint.addColorStop(0, rgbaFromHex(this.stage.soilTop, 0.22));
       depthTint.addColorStop(0.5, rgbaFromHex(this.stage.soilDeep, 0.36));
@@ -2890,20 +2837,16 @@ export class HillClimbEngine {
       ctx.fillStyle = depthTint;
       ctx.fillRect(points[0].sx, 0, points[points.length - 1].sx - points[0].sx, canvasHeight + 40);
 
-      ctx.restore();
-    }
+      // Volcanic emissive molten magma pulse folded inside the same clip path
+      if (this.stage.id === 'volcano') {
+        const pulse = 0.24 + 0.14 * Math.sin(this.clockTime * 3.1);
+        const lavaGlow = ctx.createLinearGradient(0, canvasHeight - scale * 5, 0, canvasHeight);
+        lavaGlow.addColorStop(0, 'rgba(249, 115, 22, 0)');
+        lavaGlow.addColorStop(1, `rgba(249, 115, 22, ${pulse.toFixed(2)})`);
+        ctx.fillStyle = lavaGlow;
+        ctx.fillRect(points[0].sx, canvasHeight - scale * 5, points[points.length - 1].sx - points[0].sx, scale * 5 + 40);
+      }
 
-    // Volcanic emissive molten magma pulse beneath cracked basalt
-    if (this.stage.id === 'volcano') {
-      const pulse = 0.24 + 0.14 * Math.sin(this.clockTime * 3.1);
-      ctx.save();
-      traceTerrainPath();
-      ctx.clip();
-      const lavaGlow = ctx.createLinearGradient(0, canvasHeight - scale * 5, 0, canvasHeight);
-      lavaGlow.addColorStop(0, 'rgba(249, 115, 22, 0)');
-      lavaGlow.addColorStop(1, `rgba(249, 115, 22, ${pulse.toFixed(3)})`);
-      ctx.fillStyle = lavaGlow;
-      ctx.fillRect(points[0].sx, canvasHeight - scale * 5, points[points.length - 1].sx - points[0].sx, scale * 5 + 40);
       ctx.restore();
     }
 
@@ -2940,32 +2883,25 @@ export class HillClimbEngine {
 
     // Embedded geological 3D normal-lit pebbles & mineral highlights
     ctx.save();
-    const rockStart = Math.floor(minWorldX / 2.2) * 2.2;
-    for (let rx = rockStart; rx <= maxWorldX; rx += 2.2) {
+    const pebbleSpecColor = rgbaFromHex(this.pbrLight.specColor, this.stage.id === 'arctic' ? 0.48 : 0.18);
+    const rockStart = Math.floor(minWorldX / 2.6) * 2.6;
+    for (let rx = rockStart; rx <= maxWorldX; rx += 2.6) {
       const hash = Math.abs(Math.sin(rx * 12.9898) * 43758.5453) % 1;
       const ry = this.terrain.getHeight(rx) - 0.85 - hash * 1.9;
       const sx = wx2sx(rx + (hash - 0.5) * 0.8);
       const sy = wy2sy(ry);
       const rPx = Math.max(2.5, scale * (0.12 + (hash % 0.14)));
-      // Cast shadow below pebble
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.38)';
-      ctx.beginPath();
-      ctx.ellipse(sx + rPx * 0.22, sy + rPx * 0.28, rPx * 1.38, rPx * 0.86, hash * 2.1, 0, Math.PI * 2);
-      ctx.fill();
       ctx.fillStyle =
         this.stage.id === 'volcano' && hash > 0.7
           ? 'rgba(249, 115, 22, 0.45)'
           : this.stage.id === 'arctic' && hash > 0.55
           ? 'rgba(125, 211, 252, 0.38)'
-          : 'rgba(15, 23, 42, 0.36)';
+          : 'rgba(15, 23, 42, 0.38)';
       ctx.beginPath();
       ctx.ellipse(sx, sy, rPx * 1.35, rPx * 0.85, hash * 2.1, 0, Math.PI * 2);
       ctx.fill();
-      // Top specular mineral glint
       ctx.fillStyle =
-        this.stage.id === 'volcano' && hash > 0.7
-          ? 'rgba(253, 224, 71, 0.55)'
-          : rgbaFromHex(this.pbrLight.specColor, this.stage.id === 'arctic' ? 0.48 : 0.18);
+        this.stage.id === 'volcano' && hash > 0.7 ? 'rgba(253, 224, 71, 0.55)' : pebbleSpecColor;
       ctx.beginPath();
       ctx.ellipse(sx - rPx * 0.22, sy - rPx * 0.22, rPx * 0.65, rPx * 0.34, hash * 2.1, 0, Math.PI * 2);
       ctx.fill();
@@ -2994,46 +2930,37 @@ export class HillClimbEngine {
     }
     ctx.stroke();
 
-    // Slope-aware PBR directional normal lighting & dynamic sky reflection sheen along the surface crest!
-    const isReflectiveGround =
-      this.stage.id === 'arctic' || this.stage.id === 'jungle' || this.pbrLight.wetness > 0.45;
+    // Batched slope highlight + sunlit specular sheen (2 draw calls instead of 100+!)
+    const rimYOff = -scale * 0.02;
     ctx.lineWidth = Math.max(3, scale * 0.14);
+    ctx.strokeStyle = this.stage.surfaceHighlight;
+    ctx.beginPath();
+    ctx.moveTo(points[0].sx, points[0].sy + rimYOff);
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i].sx, points[i].sy + rimYOff);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = rgbaFromHex(
+      this.pbrLight.specColor,
+      Math.min(0.85, (0.38 + (1 - sp.roughness) * 0.36) * this.pbrLight.intensity)
+    );
+    ctx.beginPath();
+    let hasSpec = false;
     for (let i = 1; i < points.length; i++) {
       const p0 = points[i - 1];
       const p1 = points[i];
       const dx = p1.sx - p0.sx;
       const dy = p1.sy - p0.sy;
       const len = Math.hypot(dx, dy) || 1;
-      // Normal in world space (+Y up => screen -dy is world +Y)
-      const wnx = dy / len;
-      const wny = dx / len;
-      const nDotL = Math.max(0, wnx * this.pbrLight.sunDirX + wny * this.pbrLight.sunDirY);
-      const specPow = Math.pow(nDotL, sp.roughness < 0.4 ? 6 : 2.5);
-      if (specPow > 0.22) {
-        ctx.strokeStyle = rgbaFromHex(
-          this.pbrLight.specColor,
-          Math.min(0.95, specPow * (0.45 + (1 - sp.roughness) * 0.5) * this.pbrLight.intensity)
-        );
-      } else {
-        ctx.strokeStyle = this.stage.surfaceHighlight;
-      }
-      ctx.beginPath();
-      ctx.moveTo(p0.sx, p0.sy - scale * 0.02);
-      ctx.lineTo(p1.sx, p1.sy - scale * 0.02);
-      ctx.stroke();
-
-      // Dynamic sky reflection shimmer on flatter icy/wet terrain segments
-      if (isReflectiveGround && wny > 0.86) {
-        const reflAlpha = (wny - 0.86) * 2.8 * (0.45 + this.pbrLight.wetness * 0.5) * this.pbrLight.intensity;
-        ctx.strokeStyle = rgbaFromHex(this.pbrLight.skyHorizon, Math.min(0.72, reflAlpha));
-        ctx.lineWidth = Math.max(2, scale * 0.09);
-        ctx.beginPath();
-        ctx.moveTo(p0.sx, p0.sy + scale * 0.08);
-        ctx.lineTo(p1.sx, p1.sy + scale * 0.08);
-        ctx.stroke();
-        ctx.lineWidth = Math.max(3, scale * 0.14);
+      const nDotL = Math.max(0, (dy / len) * this.pbrLight.sunDirX + (dx / len) * this.pbrLight.sunDirY);
+      if (nDotL > (sp.roughness < 0.4 ? 0.78 : 0.62)) {
+        ctx.moveTo(p0.sx, p0.sy + rimYOff);
+        ctx.lineTo(p1.sx, p1.sy + rimYOff);
+        hasSpec = true;
       }
     }
+    if (hasSpec) ctx.stroke();
 
     // Dynamic shimmering surface glints (snow crystal / wet rain / quartz mica / lava sparkle)
     const glintStart = Math.floor(minWorldX / 2.5) * 2.5;

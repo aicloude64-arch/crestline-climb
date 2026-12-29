@@ -476,7 +476,14 @@ export default function App() {
 
     const handleResize = () => {
       const rect = container.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rawDpr = window.devicePixelRatio || 1;
+      const isCompactMobile =
+        Capacitor.isNativePlatform() ||
+        window.matchMedia('(pointer: coarse)').matches ||
+        window.innerHeight <= 520;
+      const cores = navigator.hardwareConcurrency || 8;
+      const maxDpr = isCompactMobile ? (cores <= 4 ? 1.25 : 1.5) : 2;
+      const dpr = Math.min(rawDpr, maxDpr);
       engine.resize(rect.width, rect.height, dpr);
     };
 

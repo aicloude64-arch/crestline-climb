@@ -22,13 +22,16 @@ interface Particle {
   heat: number; // 0..1 internal ember/fire scatter glow for smoke
 }
 
-const POOL_SIZE = 340;
+const POOL_SIZE = 180;
+const SPRITE_SIZE = 64;
 
 export class ParticleSystem {
   private pool: Particle[] = [];
   private cursor = 0;
   public callouts: StuntCallout[] = [];
   private nextCalloutId = 1;
+  private puffCache = new Map<string, HTMLCanvasElement>();
+  private flameCache = new Map<string, HTMLCanvasElement>();
 
   constructor() {
     for (let i = 0; i < POOL_SIZE; i++) {
@@ -352,82 +355,82 @@ export class ParticleSystem {
     }
   }
 
+  private getPuffSprite(color: string): HTMLCanvasElement | null {
+    if (typeof document === 'undefined') return null;
+    const key = color.startsWith('rgba') ? '#CBD5E1' : color;
+    const cached = this.puffCache.get(key);
+    if (cached) return cached;
+    if (this.puffCache.size > 28) {
+      const oldest = this.puffCache.keys().next().value;
+      if (oldest) this.puffCache.delete(oldest);
+    }
+    const c = document.createElement('canvas');
+    c.width = SPRITE_SIZE;
+    c.height = SPRITE_SIZE;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    const half = SPRITE_SIZE / 2;
+    const grad = g.createRadialGradient(half * 1.18, half * 0.78, half * 0.08, half, half, half);
+    grad.addColorStop(0, rgbaFromHex(mixColorHex(key, '#FFFBEB', 0.36), 0.96));
+    grad.addColorStop(0.48, rgbaFromHex(key, 0.72));
+    grad.addColorStop(0.82, rgbaFromHex(mixColorHex(key, '#0F172A', 0.38), 0.32));
+    grad.addColorStop(1, rgbaFromHex(key, 0));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+    this.puffCache.set(key, c);
+    return c;
+  }
+
+  private getFlameSprite(color: string): HTMLCanvasElement | null {
+    if (typeof document === 'undefined') return null;
+    const cached = this.flameCache.get(color);
+    if (cached) return cached;
+    if (this.flameCache.size > 16) {
+      const oldest = this.flameCache.keys().next().value;
+      if (oldest) this.flameCache.delete(oldest);
+    }
+    const c = document.createElement('canvas');
+    c.width = SPRITE_SIZE;
+    c.height = SPRITE_SIZE;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    const half = SPRITE_SIZE / 2;
+    const grad = g.createRadialGradient(half, half, 1, half, half, half);
+    grad.addColorStop(0, 'rgba(255, 255, 240, 0.92)');
+    grad.addColorStop(0.35, rgbaFromHex(color, 0.74));
+    grad.addColorStop(1, rgbaFromHex(color, 0));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+    this.flameCache.set(color, c);
+    return c;
+  }
+
   public draw(
     ctx: CanvasRenderingContext2D,
     worldToScreenX: (wx: number) => number,
     worldToScreenY: (wy: number) => number,
     scale: number,
-    light?: PbrLightState
+    _light?: PbrLightState
   ): void {
-    const specHex = light?.specColor ?? '#FFFBEB';
-    const shadowHex = light?.ambientShadowColor ?? '#1E293B';
-    const sunX = light?.sunDirX ?? 0.6;
-    const sunY = light?.sunDirY ?? 0.8;
-    const lightInt = light?.intensity ?? 1;
-
-    // Pass 1: Volumetric smoke & billowing dust clouds (depth-soft radial lobes + directional scattering)
+    // Pass 1: Soft volumetric smoke & billowing dust clouds via cached offscreen sprites
     for (const p of this.pool) {
       if (!p.active || (p.kind !== 'smoke' && p.kind !== 'dust')) continue;
       const ratio = Math.max(0, Math.min(1, p.life / p.maxLife));
       const progress = 1 - ratio;
-      // Smooth fade-in then long billowing dissipation
       const fadeIn = Math.min(1, progress * 6.5);
       const alpha = fadeIn * Math.pow(ratio, 1.35) * (p.kind === 'smoke' ? 0.62 : 0.56);
-      if (alpha < 0.015) continue;
+      if (alpha < 0.02) continue;
 
-      const expand = p.kind === 'smoke' ? 1 + progress * 1.95 : 1 + progress * 1.35;
+      const expand = p.kind === 'smoke' ? 1 + progress * 1.9 : 1 + progress * 1.3;
       const sx = worldToScreenX(p.x);
       const sy = worldToScreenY(p.y);
       const r = Math.max(3, p.size * scale * expand);
-
-      // Directional volumetric lighting: lit sunlit crown + shaded cool base
-      const lx = sunX * r * 0.34;
-      const ly = -sunY * r * 0.34;
-      const baseColor = p.color.startsWith('rgba') ? '#CBD5E1' : p.color;
-      const litColor = mixColorHex(baseColor, specHex, Math.min(0.62, 0.35 * lightInt + 0.14));
-      const darkColor = mixColorHex(baseColor, shadowHex, 0.42);
       const heatAlpha = p.heat * Math.max(0, 1 - progress * 2.1);
-
-      ctx.save();
-      ctx.translate(sx, sy);
-      ctx.rotate(p.rot);
-
-      // Primary soft volumetric sphere gradient
-      const puffGrad = ctx.createRadialGradient(lx, ly, r * 0.08, 0, 0, r);
-      puffGrad.addColorStop(0, rgbaFromHex(heatAlpha > 0.1 ? '#FDBA74' : litColor, alpha));
-      puffGrad.addColorStop(0.52, rgbaFromHex(heatAlpha > 0.1 ? '#9A3412' : baseColor, alpha * 0.72));
-      puffGrad.addColorStop(0.84, rgbaFromHex(darkColor, alpha * 0.36));
-      puffGrad.addColorStop(1, rgbaFromHex(darkColor, 0));
-      ctx.fillStyle = puffGrad;
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Secondary offset curl lobe for dense 3D billowing silhouette
-      const offX = Math.cos(p.seed) * r * 0.36;
-      const offY = Math.sin(p.seed) * r * 0.28;
-      const r2 = r * 0.74;
-      const lobeGrad = ctx.createRadialGradient(offX + lx * 0.6, offY + ly * 0.6, r2 * 0.08, offX, offY, r2);
-      lobeGrad.addColorStop(0, rgbaFromHex(litColor, alpha * 0.78));
-      lobeGrad.addColorStop(0.62, rgbaFromHex(darkColor, alpha * 0.3));
-      lobeGrad.addColorStop(1, rgbaFromHex(darkColor, 0));
-      ctx.fillStyle = lobeGrad;
-      ctx.beginPath();
-      ctx.arc(offX, offY, r2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Warm internal ember scatter glow on hot crash/volcano/exhaust smoke
-      if (heatAlpha > 0.08) {
-        const emGrad = ctx.createRadialGradient(0, r * 0.12, 1, 0, r * 0.12, r * 0.78);
-        emGrad.addColorStop(0, `rgba(253, 224, 71, ${(heatAlpha * alpha * 0.95).toFixed(3)})`);
-        emGrad.addColorStop(0.5, `rgba(249, 115, 22, ${(heatAlpha * alpha * 0.55).toFixed(3)})`);
-        emGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
-        ctx.fillStyle = emGrad;
-        ctx.beginPath();
-        ctx.arc(0, r * 0.12, r * 0.78, 0, Math.PI * 2);
-        ctx.fill();
+      const sprite = this.getPuffSprite(heatAlpha > 0.14 ? '#EA580C' : p.color);
+      if (sprite) {
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(sprite, sx - r, sy - r, r * 2, r * 2);
       }
-      ctx.restore();
     }
 
     // Pass 2: Crisp sparks & velocity-stretched embers
@@ -439,20 +442,18 @@ export class ParticleSystem {
       const r = Math.max(1.5, p.size * scale);
 
       if (p.kind === 'ember') {
-        const ang = Math.atan2(-p.vy, p.vx);
-        const len = Math.max(r * 2.2, Math.hypot(p.vx, p.vy) * scale * 0.045);
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(ang);
+        const speed = Math.hypot(p.vx, p.vy) || 1;
+        const len = Math.max(r * 2.2, speed * scale * 0.045);
+        const ux = p.vx / speed;
+        const uy = -p.vy / speed;
         ctx.globalAlpha = ratio;
         ctx.strokeStyle = p.color;
         ctx.lineWidth = Math.max(1.4, r * 0.85);
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(-len, 0);
-        ctx.lineTo(0, 0);
+        ctx.moveTo(sx - ux * len, sy - uy * len);
+        ctx.lineTo(sx, sy);
         ctx.stroke();
-        ctx.restore();
       } else {
         ctx.globalAlpha = ratio;
         ctx.fillStyle = p.color;
@@ -462,10 +463,12 @@ export class ParticleSystem {
       }
     }
 
-    // Pass 3: Additive volumetric fire & nitro plasma puffs
+    // Pass 3: Additive volumetric fire & nitro plasma puffs via cached sprites
     let drewAdditive = false;
     for (const p of this.pool) {
       if (!p.active || p.kind !== 'flame') continue;
+      const sprite = this.getFlameSprite(p.color);
+      if (!sprite) continue;
       if (!drewAdditive) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
@@ -477,14 +480,8 @@ export class ParticleSystem {
       const sx = worldToScreenX(p.x);
       const sy = worldToScreenY(p.y);
       const r = Math.max(3, p.size * scale * expand);
-      const fGrad = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, r);
-      fGrad.addColorStop(0, `rgba(255, 255, 240, ${(ratio * 0.85).toFixed(3)})`);
-      fGrad.addColorStop(0.35, rgbaFromHex(p.color, ratio * 0.72));
-      fGrad.addColorStop(1, rgbaFromHex(p.color, 0));
-      ctx.fillStyle = fGrad;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = ratio * 0.85;
+      ctx.drawImage(sprite, sx - r, sy - r, r * 2, r * 2);
     }
     if (drewAdditive) {
       ctx.restore();
