@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import {
   ArrowLeft,
   ChevronRight,
+  Gem,
   Gift,
   Send,
   Settings,
@@ -17,6 +18,7 @@ import { DailyRewardStatus } from '../game/dailyRewards';
 
 interface SettingsHubModalProps {
   coins: number;
+  diamonds: number;
   muted: boolean;
   readyQuestsCount: number;
   completedQuestsCount: number;
@@ -37,6 +39,7 @@ interface SettingsHubModalProps {
 
 export const SettingsHubModal: React.FC<SettingsHubModalProps> = ({
   coins,
+  diamonds,
   muted,
   readyQuestsCount,
   completedQuestsCount,
@@ -117,6 +120,10 @@ export const SettingsHubModal: React.FC<SettingsHubModalProps> = ({
                 <circle cx="10" cy="10" r="4.5" fill="#FEF08A" />
               </svg>
               <span>{coins.toLocaleString()}</span>
+            </div>
+            <div className="hidden min-[440px]:flex items-center gap-1 font-mono text-xs sm:text-sm font-bold text-cyan-300 tabular-nums">
+              <Gem className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{diamonds.toLocaleString()}</span>
             </div>
             <button
               type="button"

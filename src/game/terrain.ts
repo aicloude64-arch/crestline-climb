@@ -337,7 +337,7 @@ export class TerrainSystem {
           ? fuelOverlap.x + 4.5
           : fuelOverlap.x - 4.5;
       }
-      const boosterValue = boosterKind === 'nitro' ? 15 : boosterKind === 'magnet' ? 20 : 25;
+      const boosterValue = boosterKind === 'nitro' ? 5 : boosterKind === 'magnet' ? 8 : 10;
       items.push({
         id: this.nextPickupId++,
         kind: boosterKind,
@@ -349,17 +349,17 @@ export class TerrainSystem {
       });
     }
 
-    // Spawn 1-2 balanced coin arcs per chunk
+    // Spawn 1-2 balanced coin arcs per chunk (tuned lower economy)
     const arcCount =
-      chunkIndex === 0 ? 1 : hash1D(chunkIndex * 31 + this.seed) > 0.45 ? 2 : 1;
+      chunkIndex === 0 ? 1 : hash1D(chunkIndex * 31 + this.seed) > 0.72 ? 2 : 1;
     for (let a = 0; a < arcCount; a++) {
       const baseOffset =
         chunkIndex === 0 ? 22 : 6 + a * 18 + hash1D(chunkIndex * 41 + a * 17 + this.seed) * 6;
       const startX = chunkStart + baseOffset;
-      const count = 3 + Math.floor(hash1D(chunkIndex * 73 + a * 11) * 3);
+      const count = 2 + Math.floor(hash1D(chunkIndex * 73 + a * 11) * 3);
       const isJumpArc = hash1D(chunkIndex * 97 + a * 23 + this.seed) > 0.5;
       const coinVal =
-        chunkIndex > 33 ? 25 : chunkIndex > 17 ? 10 : chunkIndex > 7 ? 5 : 1;
+        chunkIndex > 35 ? 10 : chunkIndex > 18 ? 5 : chunkIndex > 8 ? 2 : 1;
 
       for (let i = 0; i < count; i++) {
         const cx = startX + i * 2.1;

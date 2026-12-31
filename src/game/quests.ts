@@ -18,7 +18,7 @@ export const QUEST_CATALOG: DailyQuestSpec[] = [
     metric: 'airtime_distance',
     target: 45,
     unit: 'm',
-    rewardCoins: 80,
+    rewardCoins: 35,
   },
   {
     id: 'air_dist_90',
@@ -28,7 +28,7 @@ export const QUEST_CATALOG: DailyQuestSpec[] = [
     metric: 'airtime_distance',
     target: 90,
     unit: 'm',
-    rewardCoins: 130,
+    rewardCoins: 55,
   },
   {
     id: 'air_sec_8',
@@ -38,7 +38,7 @@ export const QUEST_CATALOG: DailyQuestSpec[] = [
     metric: 'airtime_seconds',
     target: 8,
     unit: 's',
-    rewardCoins: 80,
+    rewardCoins: 35,
   },
   // Stunt / Backflip challenges
   {
@@ -49,7 +49,7 @@ export const QUEST_CATALOG: DailyQuestSpec[] = [
     metric: 'backflips',
     target: 2,
     unit: '',
-    rewardCoins: 100,
+    rewardCoins: 45,
   },
   {
     id: 'backflip_4',
@@ -59,7 +59,7 @@ export const QUEST_CATALOG: DailyQuestSpec[] = [
     metric: 'backflips',
     target: 4,
     unit: '',
-    rewardCoins: 160,
+    rewardCoins: 70,
   },
   {
     id: 'wheelie_3',
@@ -69,7 +69,7 @@ export const QUEST_CATALOG: DailyQuestSpec[] = [
     metric: 'wheelies',
     target: 3,
     unit: '',
-    rewardCoins: 85,
+    rewardCoins: 35,
   },
   // Climb / Distance / Pickup challenges
   {
@@ -80,7 +80,7 @@ export const QUEST_CATALOG: DailyQuestSpec[] = [
     metric: 'best_run_distance',
     target: 180,
     unit: 'm',
-    rewardCoins: 95,
+    rewardCoins: 40,
     isPeak: true,
   },
   {
@@ -91,17 +91,17 @@ export const QUEST_CATALOG: DailyQuestSpec[] = [
     metric: 'total_distance',
     target: 450,
     unit: 'm',
-    rewardCoins: 115,
+    rewardCoins: 50,
   },
   {
     id: 'coins_120',
     category: 'Climb',
     title: 'Coin Hunter',
-    description: 'Pick up 60 coin value along the hills',
+    description: 'Pick up 35 coin value along the hills',
     metric: 'pickup_coins',
-    target: 60,
+    target: 35,
     unit: '',
-    rewardCoins: 90,
+    rewardCoins: 40,
   },
   {
     id: 'fuel_2',
@@ -111,7 +111,7 @@ export const QUEST_CATALOG: DailyQuestSpec[] = [
     metric: 'fuel_cans',
     target: 2,
     unit: '',
-    rewardCoins: 75,
+    rewardCoins: 30,
   },
 ];
 

@@ -120,6 +120,7 @@ export function isValidVehicleId(v: unknown): v is VehicleId {
 export function createDefaultSave(): SaveData {
   return {
     coins: 50,
+    diamonds: 0,
     freeParts: 0,
     selectedStage: 'countryside',
     selectedVehicle: 'jeep',
@@ -205,6 +206,10 @@ export function loadSave(): SaveData {
         typeof parsed.coins === 'number' && Number.isFinite(parsed.coins)
           ? Math.max(0, Math.floor(parsed.coins))
           : fallback.coins,
+      diamonds:
+        typeof parsed.diamonds === 'number' && Number.isFinite(parsed.diamonds)
+          ? Math.max(0, Math.floor(parsed.diamonds))
+          : fallback.diamonds,
       freeParts:
         typeof parsed.freeParts === 'number' && Number.isFinite(parsed.freeParts)
           ? Math.max(0, Math.floor(parsed.freeParts))

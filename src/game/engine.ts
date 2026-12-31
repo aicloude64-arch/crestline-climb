@@ -1011,7 +1011,7 @@ export class HillClimbEngine {
 
     if (!isDemo) {
       if (this.maxDistance >= this.nextMilestone) {
-        const bonus = Math.round(20 + (this.nextMilestone / 200) * 10);
+        const bonus = Math.round(8 + (this.nextMilestone / 200) * 4);
         this.milestoneCoins += bonus;
         this.particles.addCallout(
           `${this.nextMilestone}m REACHED!`,
@@ -1043,8 +1043,8 @@ export class HillClimbEngine {
             const isBackflip = this.airAngleAccum > 0;
             const mult = this.bumpCombo();
             const flipBonus = Math.max(
-              15,
-              Math.round(completedFlips * 25 * mult * moonStuntFactor)
+              5,
+              Math.round(completedFlips * 8 * mult * moonStuntFactor)
             );
             this.stuntCoins += flipBonus;
             this.flipsCount += completedFlips;
@@ -1065,8 +1065,8 @@ export class HillClimbEngine {
           } else if (this.airTime >= 1.2) {
             const mult = this.bumpCombo();
             const airBonus = Math.max(
-              8,
-              Math.round(this.airTime * 10 * mult * moonStuntFactor)
+              3,
+              Math.round(this.airTime * 4 * mult * moonStuntFactor)
             );
             this.stuntCoins += airBonus;
             this.sound.playStunt();
@@ -1091,7 +1091,7 @@ export class HillClimbEngine {
           this.wheelieTickTimer = 0;
           const mult = this.getActiveComboMultiplier();
           this.comboTimer = Math.max(this.comboTimer, 2.8);
-          const pts = Math.max(3, Math.round(5 * mult * moonStuntFactor));
+          const pts = Math.max(1, Math.round(2 * mult * moonStuntFactor));
           this.stuntCoins += pts;
           this.wheeliesCount += 1;
           this.particles.addCallout(

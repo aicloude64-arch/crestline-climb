@@ -112,6 +112,7 @@ export interface AudioSettings {
 
 export interface SaveData {
   coins: number;
+  diamonds: number;
   freeParts: number;
   selectedStage: StageId;
   selectedVehicle: VehicleId;

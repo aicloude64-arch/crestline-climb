@@ -3,6 +3,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Download,
+  Gem,
   Settings,
   WifiOff,
   Wrench,
@@ -27,6 +28,7 @@ import {
 } from './game/achievements';
 import { SoundEngine } from './game/audio';
 import {
+  COINS_PER_DIAMOND,
   DEFAULT_CUSTOMIZATIONS,
   getUpgradeCost,
   MAX_UPGRADE_LEVEL,
@@ -911,10 +913,10 @@ export default function App() {
   const handleUnlockVehicle = (id: VehicleId) => {
     const cost = VEHICLES[id].unlockCost;
     setSave((prev) => {
-      if (prev.unlockedVehicles.includes(id) || prev.coins < cost) return prev;
+      if (prev.unlockedVehicles.includes(id) || prev.diamonds < cost) return prev;
       return {
         ...prev,
-        coins: prev.coins - cost,
+        diamonds: prev.diamonds - cost,
         unlockedVehicles: [...prev.unlockedVehicles, id],
         selectedVehicle: id,
       };
@@ -928,14 +930,30 @@ export default function App() {
   const handleUnlockStage = (id: StageId) => {
     const cost = STAGES[id].unlockCost;
     setSave((prev) => {
-      if (prev.unlockedStages.includes(id) || prev.coins < cost) return prev;
+      if (prev.unlockedStages.includes(id) || prev.diamonds < cost) return prev;
       return {
         ...prev,
-        coins: prev.coins - cost,
+        diamonds: prev.diamonds - cost,
         unlockedStages: [...prev.unlockedStages, id],
         selectedStage: id,
       };
     });
+  };
+
+  const handleConvertCoinsToDiamonds = (diamondAmount: number) => {
+    const amount = Math.floor(diamondAmount);
+    if (amount <= 0) return;
+    const coinCost = amount * COINS_PER_DIAMOND;
+    if (saveRef.current.coins < coinCost) return;
+    setSave((prev) => {
+      if (prev.coins < coinCost) return prev;
+      return {
+        ...prev,
+        coins: prev.coins - coinCost,
+        diamonds: prev.diamonds + amount,
+      };
+    });
+    soundRef.current?.playCoin();
   };
 
   const handleUpgrade = (key: UpgradeKey) => {
@@ -1150,6 +1168,10 @@ export default function App() {
                 <span className="font-mono text-amber-300 tabular-nums">
                   {save.coins.toLocaleString()} coins
                 </span>
+                <span className="inline-flex items-center gap-1 font-mono text-cyan-300 tabular-nums">
+                  <Gem className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{save.diamonds.toLocaleString()}</span>
+                </span>
                 {save.freeParts > 0 && (
                   <span className="font-mono text-emerald-300 tabular-nums">
                     {save.freeParts} free {save.freeParts === 1 ? 'part' : 'parts'}
@@ -1256,6 +1278,7 @@ export default function App() {
           onUnlockVehicle={handleUnlockVehicle}
           onSelectStage={handleSelectStage}
           onUnlockStage={handleUnlockStage}
+          onConvertCoinsToDiamonds={handleConvertCoinsToDiamonds}
           onUpgrade={handleUpgrade}
           onUpgradeWithFreePart={handleUpgradeWithFreePart}
           onUpdateCustomization={handleUpdateCustomization}
@@ -1288,6 +1311,7 @@ export default function App() {
       {settingsOpen && (
         <SettingsHubModal
           coins={save.coins}
+          diamonds={save.diamonds}
           muted={save.muted}
           readyQuestsCount={readyQuestsCount}
           completedQuestsCount={completedQuestsCount}

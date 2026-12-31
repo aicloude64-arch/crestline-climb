@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Check, Lock, Paintbrush, RotateCcw, Wrench, X } from 'lucide-react';
+import { ArrowRight, Check, Gem, Lock, Paintbrush, RotateCcw, Wrench, X } from 'lucide-react';
 import {
+  COINS_PER_DIAMOND,
   DECAL_CATALOG,
   DECAL_TRIM_SWATCHES,
   DEFAULT_CUSTOMIZATIONS,
@@ -30,6 +31,7 @@ interface GarageModalProps {
   onUnlockVehicle: (id: VehicleId) => void;
   onSelectStage: (id: StageId) => void;
   onUnlockStage: (id: StageId) => void;
+  onConvertCoinsToDiamonds: (diamondAmount: number) => void;
   onUpgrade: (key: UpgradeKey) => void;
   onUpgradeWithFreePart: (key: UpgradeKey) => void;
   onUpdateCustomization: (vehicleId: VehicleId, patch: Partial<VehicleCustomization>) => void;
@@ -102,6 +104,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   onUnlockVehicle,
   onSelectStage,
   onUnlockStage,
+  onConvertCoinsToDiamonds,
   onUpgrade,
   onUpgradeWithFreePart,
   onUpdateCustomization,
@@ -113,6 +116,61 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   const activeUpgrades = save.upgrades[save.selectedVehicle];
   const activePaint =
     save.customizations[save.selectedVehicle] ?? DEFAULT_CUSTOMIZATIONS[save.selectedVehicle];
+  const maxConvertibleDiamonds = Math.floor(save.coins / COINS_PER_DIAMOND);
+
+  const exchangeStrip = (
+    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-cyan-500/35 bg-cyan-950/30 px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm">
+        <span className="inline-flex items-center gap-1.5 font-bold text-cyan-200">
+          <Gem className="h-4 w-4 text-cyan-300 shrink-0" aria-hidden="true" />
+          <span>Diamond Exchange</span>
+        </span>
+        <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-300 tabular-nums">
+          <span>{COINS_PER_DIAMOND.toLocaleString()} coins</span>
+          <ArrowRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
+          <span className="text-cyan-300 font-bold">1 diamond</span>
+        </span>
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          disabled={maxConvertibleDiamonds < 1}
+          onClick={() => onConvertCoinsToDiamonds(1)}
+          className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 font-mono text-xs font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+            maxConvertibleDiamonds >= 1
+              ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400'
+              : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+          }`}
+        >
+          +1
+        </button>
+        <button
+          type="button"
+          disabled={maxConvertibleDiamonds < 10}
+          onClick={() => onConvertCoinsToDiamonds(10)}
+          className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 font-mono text-xs font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+            maxConvertibleDiamonds >= 10
+              ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400'
+              : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+          }`}
+        >
+          +10
+        </button>
+        <button
+          type="button"
+          disabled={maxConvertibleDiamonds < 1}
+          onClick={() => onConvertCoinsToDiamonds(maxConvertibleDiamonds)}
+          className={`whitespace-nowrap rounded-lg border px-2.5 py-1.5 font-mono text-xs font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+            maxConvertibleDiamonds >= 1
+              ? 'border-cyan-400/70 bg-cyan-950/70 text-cyan-200 hover:bg-cyan-900'
+              : 'border-slate-800 bg-slate-900 text-slate-500 cursor-not-allowed'
+          }`}
+        >
+          Max{maxConvertibleDiamonds > 0 ? ` (${maxConvertibleDiamonds.toLocaleString()})` : ''}
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div
@@ -189,6 +247,13 @@ export const GarageModal: React.FC<GarageModalProps> = ({
               </svg>
               <span>{save.coins.toLocaleString()}</span>
             </div>
+            <div
+              className="flex items-center gap-1 font-mono text-sm sm:text-base short:text-sm font-bold text-cyan-300 tabular-nums"
+              title="Diamonds (used to unlock vehicles & maps)"
+            >
+              <Gem className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
+              <span>{save.diamonds.toLocaleString()}</span>
+            </div>
             <button
               type="button"
               onClick={onClose}
@@ -235,13 +300,14 @@ export const GarageModal: React.FC<GarageModalProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 sm:px-6 sm:py-4 short:py-2.5">
           {tab === 'vehicles' ? (
             <div className="space-y-4 sm:space-y-5">
+              {exchangeStrip}
               {/* 10-Vehicle Selector Grid */}
               <div className="grid grid-cols-2 gap-2 sm:gap-2.5 min-[740px]:grid-cols-3 min-[960px]:grid-cols-5">
                 {VEHICLE_ORDER.map((vid) => {
                   const spec = VEHICLES[vid];
                   const unlocked = save.unlockedVehicles.includes(vid);
                   const selected = save.selectedVehicle === vid;
-                  const canAfford = save.coins >= spec.unlockCost;
+                  const canAfford = save.diamonds >= spec.unlockCost;
                   const paint = save.customizations[vid] ?? DEFAULT_CUSTOMIZATIONS[vid];
 
                   return (
@@ -259,7 +325,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                           : unlocked
                           ? 'border-slate-800 bg-slate-950/60 hover:border-slate-600'
                           : canAfford
-                          ? 'border-slate-700 bg-slate-950/60 hover:border-amber-500/70'
+                          ? 'border-cyan-500/70 bg-slate-950/60 hover:border-cyan-400'
                           : 'border-slate-800/70 bg-slate-950/40 opacity-60 cursor-not-allowed'
                       }`}
                     >
@@ -292,8 +358,9 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                       <p className="text-xs leading-snug text-slate-400">{spec.tagline}</p>
 
                       {!unlocked && (
-                        <div className="mt-auto pt-1 font-mono text-xs font-bold text-amber-300 tabular-nums">
-                          Unlock · {spec.unlockCost.toLocaleString()} coins
+                        <div className="mt-auto inline-flex items-center gap-1 pt-1 font-mono text-xs font-bold text-cyan-300 tabular-nums">
+                          <Gem className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Unlock · {spec.unlockCost.toLocaleString()}</span>
                         </div>
                       )}
                     </button>
@@ -641,12 +708,14 @@ export const GarageModal: React.FC<GarageModalProps> = ({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2 min-[740px]:grid-cols-3">
+            <div className="space-y-4">
+              {exchangeStrip}
+              <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2 min-[740px]:grid-cols-3">
               {STAGE_ORDER.map((sid) => {
                 const st = STAGES[sid];
                 const unlocked = save.unlockedStages.includes(sid);
                 const selected = save.selectedStage === sid;
-                const canAfford = save.coins >= st.unlockCost;
+                const canAfford = save.diamonds >= st.unlockCost;
                 const best = save.bestDistances[sid] ?? 0;
                 const weatherSummary =
                   st.weather === 'snow'
@@ -676,7 +745,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                         : unlocked
                         ? 'border-slate-800 bg-slate-950/60 hover:border-slate-600'
                         : canAfford
-                        ? 'border-slate-700 bg-slate-950/60 hover:border-amber-500/70'
+                        ? 'border-cyan-500/70 bg-slate-950/60 hover:border-cyan-400'
                         : 'border-slate-800/70 bg-slate-950/40 opacity-60 cursor-not-allowed'
                     }`}
                   >
@@ -791,8 +860,19 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                       </div>
                       <p className="text-xs leading-relaxed text-slate-400">{st.subtitle}</p>
                       <div className="mt-auto flex items-center justify-between gap-2 pt-2 text-xs text-slate-300">
-                        <span className="font-mono tabular-nums whitespace-nowrap">
-                          {unlocked ? `Best ${best}m` : `Unlock · ${st.unlockCost}`}
+                        <span
+                          className={`inline-flex items-center gap-1 font-mono tabular-nums whitespace-nowrap ${
+                            unlocked ? '' : 'font-bold text-cyan-300'
+                          }`}
+                        >
+                          {unlocked ? (
+                            `Best ${best}m`
+                          ) : (
+                            <>
+                              <Gem className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span>Unlock · {st.unlockCost.toLocaleString()}</span>
+                            </>
+                          )}
                         </span>
                         <span className="text-slate-400 tabular-nums whitespace-nowrap">
                           {weatherSummary}
@@ -802,6 +882,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                   </button>
                 );
               })}
+              </div>
             </div>
           )}
         </div>
