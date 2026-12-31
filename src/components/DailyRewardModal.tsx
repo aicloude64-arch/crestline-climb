@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Check, Gift, Lock, Target, Wrench, X } from 'lucide-react';
+import { ArrowLeft, Check, Gift, Lock, Play, Target, Wrench, X } from 'lucide-react';
 import { DAILY_REWARDS, DailyRewardStatus } from '../game/dailyRewards';
 import { HydratedDailyQuest } from '../game/quests';
 import { DailyQuestSpec, DailyRewardSpec, SaveData } from '../game/types';
@@ -12,7 +12,14 @@ interface DailyRewardModalProps {
   loginStatus: DailyRewardStatus;
   quests: HydratedDailyQuest[];
   justClaimedLogin: DailyRewardSpec | null;
+  justDoubledDaily?: DailyRewardSpec | null;
   justClaimedQuest: DailyQuestSpec | null;
+  showDoubleDailyAd?: boolean;
+  canDoubleToday?: boolean;
+  todayClaimedReward?: DailyRewardSpec | null;
+  doubleDailyBusy?: boolean;
+  adMessage?: string | null;
+  onWatchDoubleDailyAd?: () => void;
   onClaimLogin: () => void;
   onClaimQuest: (questId: string) => void;
   onClose: () => void;
@@ -27,7 +34,14 @@ export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
   loginStatus,
   quests,
   justClaimedLogin,
+  justDoubledDaily = null,
   justClaimedQuest,
+  showDoubleDailyAd = false,
+  canDoubleToday = false,
+  todayClaimedReward = null,
+  doubleDailyBusy = false,
+  adMessage = null,
+  onWatchDoubleDailyAd,
   onClaimLogin,
   onClaimQuest,
   onClose,
@@ -304,7 +318,17 @@ export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
           ) : (
             <>
               <div className="min-w-0 flex-1 text-xs sm:text-sm">
-                {justClaimedLogin ? (
+                {justDoubledDaily ? (
+                  <p className="font-semibold text-emerald-300">
+                    2x Bonus claimed! +{justDoubledDaily.coins} coins
+                    {justDoubledDaily.freeParts > 0
+                      ? ` and +${justDoubledDaily.freeParts} free ${justDoubledDaily.freeParts === 1 ? 'part' : 'parts'}`
+                      : ''}
+                    .
+                  </p>
+                ) : adMessage ? (
+                  <p className="font-medium text-amber-300">{adMessage}</p>
+                ) : justClaimedLogin ? (
                   <p className="font-semibold text-emerald-300">
                     Claimed Day {justClaimedLogin.day}: +{justClaimedLogin.coins} coins
                     {justClaimedLogin.freeParts > 0
@@ -331,7 +355,7 @@ export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={onClose}
@@ -339,6 +363,18 @@ export const DailyRewardModal: React.FC<DailyRewardModalProps> = ({
                 >
                   Close
                 </button>
+
+                {showDoubleDailyAd && canDoubleToday && todayClaimedReward && onWatchDoubleDailyAd && (
+                  <button
+                    type="button"
+                    disabled={doubleDailyBusy}
+                    onClick={onWatchDoubleDailyAd}
+                    className="flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-slate-950 transition-colors hover:bg-emerald-400 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                  >
+                    <Play className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
+                    <span>{doubleDailyBusy ? 'Loading Ad...' : 'Watch Ad · 2x Reward'}</span>
+                  </button>
+                )}
 
                 {loginStatus.canClaimToday ? (
                   <button

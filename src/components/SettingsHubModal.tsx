@@ -28,6 +28,8 @@ interface SettingsHubModalProps {
   unlockedTrophiesCount: number;
   totalTrophiesCount: number;
   scoreChannelLive: boolean;
+  showAdPrivacyOptions?: boolean;
+  onOpenAdPrivacy?: () => void;
   onToggleMute: () => void;
   onOpenAudio: () => void;
   onOpenQuests: () => void;
@@ -49,6 +51,8 @@ export const SettingsHubModal: React.FC<SettingsHubModalProps> = ({
   unlockedTrophiesCount,
   totalTrophiesCount,
   scoreChannelLive,
+  showAdPrivacyOptions = false,
+  onOpenAdPrivacy,
   onToggleMute,
   onOpenAudio,
   onOpenQuests,
@@ -459,10 +463,21 @@ export const SettingsHubModal: React.FC<SettingsHubModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/60 px-3.5 py-2 sm:px-5 sm:py-2.5 short:py-1.5">
-          <p className="text-[11px] sm:text-xs font-medium text-slate-400">
-            Crestline Climb · Press <kbd className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">Esc</kbd> to go back
-          </p>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/60 px-3.5 py-2 sm:px-5 sm:py-2.5 short:py-1.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <p className="text-[11px] sm:text-xs font-medium text-slate-400">
+              Crestline Climb · Press <kbd className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">Esc</kbd> to go back
+            </p>
+            {showAdPrivacyOptions && onOpenAdPrivacy && (
+              <button
+                type="button"
+                onClick={onOpenAdPrivacy}
+                className="whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
+                Ad Privacy
+              </button>
+            )}
+          </div>
           <button
             type="button"
             onClick={onBack}

@@ -150,20 +150,24 @@ jobs:
           else
             cp android/app/build/outputs/apk/debug/app-debug.apk release-out/CrestlineClimb.apk
           fi
-          (cd dist && zip -qr ../release-out/crestline-web-bundle.zip .)
+          (cd dist && zip -qr ../release-out/crestline-web-bundle-admob.zip .)
           node -e '
             const fs = require("fs");
             const crypto = require("crypto");
-            const bundleBuf = fs.readFileSync("release-out/crestline-web-bundle.zip");
-            const bundleChecksum = crypto.createHash("sha256").update(bundleBuf).digest("hex");
+            const bundleBuf = fs.readFileSync("release-out/crestline-web-bundle-admob.zip");
+            const otaV2Checksum = crypto.createHash("sha256").update(bundleBuf).digest("hex");
             const payload = {
               version: process.env.APP_VERSION,
               build: Number(process.env.APP_BUILD),
               notes: process.env.COMMIT_MSG || "Bug fixes and new gameplay features.",
               releasedAt: new Date().toISOString(),
-              bundleUrl: "https://github.com/aicloude64-arch/crestline-climb/releases/download/latest/crestline-web-bundle.zip",
-              bundleChecksum,
-              bundleSizeBytes: bundleBuf.length
+              // Deliberately omit legacy bundleUrl/bundleChecksum so older APKs without the native
+              // AdMob plugin prompt users to install the updated APK once instead of pulling incompatible OTA code.
+              requiredNativePlugins: ["AdMob"],
+              minNativeBuild: 0,
+              otaV2Url: "https://github.com/aicloude64-arch/crestline-climb/releases/download/latest/crestline-web-bundle-admob.zip",
+              otaV2Checksum,
+              otaV2SizeBytes: bundleBuf.length
             };
             fs.writeFileSync("release-out/version.json", JSON.stringify(payload, null, 2));
             const body = [
@@ -171,7 +175,7 @@ jobs:
               "",
               payload.notes ? `**What\x27s New:** ${payload.notes}` : "",
               "",
-              "Installed OTA-ready APKs download the lightweight web bundle automatically. New users can download **CrestlineClimb.apk** below.",
+              "Updated APKs (with native AdMob support) receive lightweight live updates automatically. Older APKs without the AdMob plugin should install **CrestlineClimb.apk** once.",
               "",
               `<!-- crestline-release:${JSON.stringify(payload)} -->`
             ].filter((line, i, arr) => !(line === "" && arr[i - 1] === "")).join("\n");
@@ -187,7 +191,7 @@ jobs:
           body_path: release-out/release-body.md
           files: |
             release-out/CrestlineClimb.apk
-            release-out/crestline-web-bundle.zip
+            release-out/crestline-web-bundle-admob.zip
             release-out/version.json
           prerelease: false
           make_latest: 'true'

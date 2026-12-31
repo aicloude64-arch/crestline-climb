@@ -140,8 +140,48 @@ export function applyDailyRewardClaim(
       streak: status.activeDay,
       lastClaimDate: todayKey,
       totalClaims: save.dailyReward.totalClaims + 1,
+      lastDoubleClaimDate: save.dailyReward.lastDoubleClaimDate ?? null,
     },
   };
 
   return { nextSave, claimed: reward };
 }
+
+export function getTodayClaimedDailyReward(
+  daily: DailyRewardState,
+  todayKey: string = getLocalDateKey()
+): DailyRewardSpec | null {
+  if (daily.lastClaimDate !== todayKey) return null;
+  const day = Math.max(1, Math.min(DAILY_REWARDS.length, daily.streak || 1));
+  return DAILY_REWARDS[day - 1] ?? null;
+}
+
+export function canDoubleDailyRewardToday(
+  daily: DailyRewardState,
+  todayKey: string = getLocalDateKey()
+): boolean {
+  if (daily.lastClaimDate !== todayKey) return false;
+  return daily.lastDoubleClaimDate !== todayKey;
+}
+
+export function applyDailyRewardDoubleClaim(
+  save: SaveData,
+  todayKey: string = getLocalDateKey()
+): { nextSave: SaveData; doubled: DailyRewardSpec } | null {
+  if (!canDoubleDailyRewardToday(save.dailyReward, todayKey)) return null;
+  const reward = getTodayClaimedDailyReward(save.dailyReward, todayKey);
+  if (!reward) return null;
+
+  const nextSave: SaveData = {
+    ...save,
+    coins: save.coins + reward.coins,
+    freeParts: save.freeParts + reward.freeParts,
+    dailyReward: {
+      ...save.dailyReward,
+      lastDoubleClaimDate: todayKey,
+    },
+  };
+
+  return { nextSave, doubled: reward };
+}
+

@@ -570,7 +570,8 @@ export const STAGES: Record<StageId, StageSpec> = {
     id: 'volcano',
     name: 'Volcanic Ridge',
     subtitle: 'Rising embers, jagged basalt slopes & thermal boost ramps',
-    unlockCost: 2500,
+    unlockCost: 0,
+    unlockDistance: 10_000,
     gravity: 13.5,
     gripFactor: 0.88,
     skyTop: '#1C0B13',
@@ -596,7 +597,8 @@ export const STAGES: Record<StageId, StageSpec> = {
     id: 'moon',
     name: 'Lunar Basin',
     subtitle: 'Ultra-low gravity craters & treacherous razor peaks',
-    unlockCost: 3000,
+    unlockCost: 0,
+    unlockDistance: 100_000,
     gravity: 5.4,
     gripFactor: 0.76,
     skyTop: '#050814',
@@ -628,3 +630,31 @@ export const STAGE_ORDER: StageId[] = [
   'volcano',
   'moon',
 ];
+
+export function isStageUnlocked(
+  unlockedStages: StageId[],
+  totalDistance: number,
+  stageId: StageId
+): boolean {
+  if (unlockedStages.includes(stageId)) return true;
+  const required = STAGES[stageId].unlockDistance;
+  if (typeof required === 'number' && totalDistance >= required) return true;
+  return false;
+}
+
+export function getNewlyDistanceUnlockedStages(
+  prevUnlockedStages: StageId[],
+  prevTotalDistance: number,
+  nextTotalDistance: number
+): StageId[] {
+  const newlyUnlocked: StageId[] = [];
+  for (const sid of STAGE_ORDER) {
+    const required = STAGES[sid].unlockDistance;
+    if (typeof required !== 'number') continue;
+    if (prevUnlockedStages.includes(sid)) continue;
+    if (prevTotalDistance < required && nextTotalDistance >= required) {
+      newlyUnlocked.push(sid);
+    }
+  }
+  return newlyUnlocked;
+}

@@ -26,16 +26,34 @@ import {
   getReadyAchievementsCount,
   getUnlockedAchievementsCount,
 } from './game/achievements';
+import {
+  getAdsRuntimeState,
+  initializeAds,
+  isAndroidAdMobSupported,
+  maybeShowGameOverInterstitial,
+  openAdPrivacyOptions,
+  showRewardedAd,
+  type AdsRuntimeState,
+} from './game/ads';
 import { SoundEngine } from './game/audio';
 import {
   COINS_PER_DIAMOND,
   DEFAULT_CUSTOMIZATIONS,
+  getNewlyDistanceUnlockedStages,
   getUpgradeCost,
+  isStageUnlocked,
   MAX_UPGRADE_LEVEL,
   STAGES,
   VEHICLES,
 } from './game/catalog';
-import { applyDailyRewardClaim, getDailyRewardStatus, getLocalDateKey } from './game/dailyRewards';
+import {
+  applyDailyRewardClaim,
+  applyDailyRewardDoubleClaim,
+  canDoubleDailyRewardToday,
+  getDailyRewardStatus,
+  getLocalDateKey,
+  getTodayClaimedDailyReward,
+} from './game/dailyRewards';
 import { HillClimbEngine } from './game/engine';
 import { loadGhost } from './game/ghost';
 import {
@@ -159,14 +177,24 @@ export default function App() {
   const [dailyTab, setDailyTab] = useState<DailyModalTab>('quests');
   const [todayKey, setTodayKey] = useState<string>(() => getLocalDateKey());
   const [justClaimedLogin, setJustClaimedLogin] = useState<DailyRewardSpec | null>(null);
+  const [justDoubledDaily, setJustDoubledDaily] = useState<DailyRewardSpec | null>(null);
   const [justClaimedQuest, setJustClaimedQuest] = useState<DailyQuestSpec | null>(null);
   const [justClaimedTrophy, setJustClaimedTrophy] = useState<AchievementSpec | null>(null);
   const [runCompletedQuests, setRunCompletedQuests] = useState<DailyQuestSpec[]>([]);
   const [runUnlockedTrophies, setRunUnlockedTrophies] = useState<AchievementSpec[]>([]);
+  const [runUnlockedStages, setRunUnlockedStages] = useState<StageId[]>([]);
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [runSummary, setRunSummary] = useState<RunSummary | null>(null);
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(() => detectTouchDevice());
   const isOnline = useOnlineStatus();
+
+  // Android-only AdMob runtime state (always unsupported/hidden on Web/PWA)
+  const adsSupported = isAndroidAdMobSupported();
+  const [adsState, setAdsState] = useState<AdsRuntimeState>(() => getAdsRuntimeState());
+  const [runCoinsDoubled, setRunCoinsDoubled] = useState(false);
+  const [adBusy, setAdBusy] = useState(false);
+  const [runAdMessage, setRunAdMessage] = useState<string | null>(null);
+  const [dailyAdMessage, setDailyAdMessage] = useState<string | null>(null);
 
   // Telegram Public Score Channel Relay State
   const [relayStatus, setRelayStatus] = useState<TelegramRelayStatus>(() => ({
@@ -218,6 +246,10 @@ export default function App() {
   const updateOpenRef = useRef(false);
   const saveRef = useRef(save);
   const dailyQuestsRef = useRef(save.dailyQuests);
+  const gameOverCountRef = useRef(0);
+  const rewardedShownThisRunRef = useRef(false);
+  const interstitialHandledForRunRef = useRef(false);
+  const adBusyRef = useRef(false);
 
   useEffect(() => {
     gameStateRef.current = gameState;
@@ -330,6 +362,18 @@ export default function App() {
     };
   }, []);
 
+  // Initialize Google UMP consent + AdMob on Android only (no-op on Web/PWA)
+  useEffect(() => {
+    if (!adsSupported) return;
+    let cancelled = false;
+    void initializeAds().then((state) => {
+      if (!cancelled) setAdsState(state);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [adsSupported]);
+
   useEffect(() => {
     saveRef.current = save;
     dailyQuestsRef.current = save.dailyQuests;
@@ -386,20 +430,38 @@ export default function App() {
       },
       onGameOver: (summary) => {
         clearHeldInputs();
+        gameOverCountRef.current += 1;
+        rewardedShownThisRunRef.current = false;
+        interstitialHandledForRunRef.current = false;
+        setRunCoinsDoubled(false);
+        setRunAdMessage(null);
+
         const key = getLocalDateKey();
         setTodayKey(key);
         const { newlyCompleted } = applyRunToDailyQuests(dailyQuestsRef.current, summary, key);
         const prevSnap = saveRef.current;
+        const nextTotalDistance = prevSnap.careerStats.totalDistance + summary.distance;
+        const newlyUnlockedStages = getNewlyDistanceUnlockedStages(
+          prevSnap.unlockedStages,
+          prevSnap.careerStats.totalDistance,
+          nextTotalDistance
+        );
+        const mergedUnlockedStages =
+          newlyUnlockedStages.length > 0
+            ? Array.from(new Set([...prevSnap.unlockedStages, ...newlyUnlockedStages]))
+            : prevSnap.unlockedStages;
         const previewNextSave: SaveData = {
           ...prevSnap,
+          unlockedStages: mergedUnlockedStages,
           careerStats: {
-            totalDistance: prevSnap.careerStats.totalDistance + summary.distance,
+            totalDistance: nextTotalDistance,
             totalFlips: prevSnap.careerStats.totalFlips + summary.flips,
           },
         };
         const newlyUnlocked = getNewlyUnlockedAchievements(prevSnap, previewNextSave);
         setRunCompletedQuests(newlyCompleted);
         setRunUnlockedTrophies(newlyUnlocked);
+        setRunUnlockedStages(newlyUnlockedStages);
         setRunSummary(summary);
         setGameState('GAME_OVER');
 
@@ -431,16 +493,28 @@ export default function App() {
         setSave((prev) => {
           const nextBest = Math.max(prev.bestDistances[summary.stageId] ?? 0, summary.distance);
           const updatedQuests = applyRunToDailyQuests(prev.dailyQuests, summary, key).nextState;
+          const prevDist = prev.careerStats.totalDistance;
+          const nextDist = prevDist + summary.distance;
+          const earnedStageUnlocks = getNewlyDistanceUnlockedStages(
+            prev.unlockedStages,
+            prevDist,
+            nextDist
+          );
+          const nextUnlockedStages =
+            earnedStageUnlocks.length > 0
+              ? Array.from(new Set([...prev.unlockedStages, ...earnedStageUnlocks]))
+              : prev.unlockedStages;
           return {
             ...prev,
             coins: prev.coins + summary.totalEarned,
+            unlockedStages: nextUnlockedStages,
             bestDistances: {
               ...prev.bestDistances,
               [summary.stageId]: nextBest,
             },
             dailyQuests: updatedQuests,
             careerStats: {
-              totalDistance: prev.careerStats.totalDistance + summary.distance,
+              totalDistance: nextDist,
               totalFlips: prev.careerStats.totalFlips + summary.flips,
             },
           };
@@ -492,10 +566,15 @@ export default function App() {
     setAudioOpen(false);
     setUpdateOpen(false);
     setJustClaimedLogin(null);
+    setJustDoubledDaily(null);
     setJustClaimedQuest(null);
     setJustClaimedTrophy(null);
     setRunCompletedQuests([]);
     setRunUnlockedTrophies([]);
+    setRunUnlockedStages([]);
+    setRunCoinsDoubled(false);
+    setRunAdMessage(null);
+    setDailyAdMessage(null);
     setRunSummary(null);
     setScorePostResult(null);
     setPostingScore(false);
@@ -504,9 +583,45 @@ export default function App() {
     engineRef.current?.startRun();
   }, [clearHeldInputs]);
 
+  const leaveGameOverWithAdCheck = useCallback((nextAction: () => void) => {
+    if (adBusyRef.current) return;
+    if (
+      gameStateRef.current !== 'GAME_OVER' ||
+      !adsSupported ||
+      interstitialHandledForRunRef.current
+    ) {
+      nextAction();
+      return;
+    }
+
+    interstitialHandledForRunRef.current = true;
+    adBusyRef.current = true;
+    setAdBusy(true);
+    void maybeShowGameOverInterstitial({
+      gameOverCount: gameOverCountRef.current,
+      rewardedShownThisRun: rewardedShownThisRunRef.current,
+    })
+      .catch(() => false)
+      .finally(() => {
+        adBusyRef.current = false;
+        setAdBusy(false);
+        nextAction();
+      });
+  }, [adsSupported]);
+
+  const handleRestartFromModal = useCallback(() => {
+    leaveGameOverWithAdCheck(handleStartRun);
+  }, [handleStartRun, leaveGameOverWithAdCheck]);
+
   const handleStartStageRun = useCallback(
     (targetStage: StageId) => {
-      if (saveRef.current.unlockedStages.includes(targetStage)) {
+      if (
+        isStageUnlocked(
+          saveRef.current.unlockedStages,
+          saveRef.current.careerStats.totalDistance,
+          targetStage
+        )
+      ) {
         setSave((prev) => ({ ...prev, selectedStage: targetStage }));
         engineRef.current?.configure({
           stageId: targetStage,
@@ -549,6 +664,9 @@ export default function App() {
     setRunSummary(null);
     setRunCompletedQuests([]);
     setRunUnlockedTrophies([]);
+    setRunUnlockedStages([]);
+    setRunCoinsDoubled(false);
+    setRunAdMessage(null);
     setGarageOpen(false);
     setDailyOpen(false);
     setTrophyOpen(false);
@@ -558,11 +676,21 @@ export default function App() {
     setAudioOpen(false);
     setUpdateOpen(false);
     setJustClaimedLogin(null);
+    setJustDoubledDaily(null);
     setJustClaimedQuest(null);
     setJustClaimedTrophy(null);
+    setDailyAdMessage(null);
     setGameState('TITLE_MENU');
     engineRef.current?.setState('TITLE_MENU');
   }, [clearHeldInputs]);
+
+  const handleBackToTitleFromModal = useCallback(() => {
+    leaveGameOverWithAdCheck(handleBackToTitle);
+  }, [handleBackToTitle, leaveGameOverWithAdCheck]);
+
+  const handleOpenGarageFromEndModal = useCallback(() => {
+    leaveGameOverWithAdCheck(() => setGarageOpen(true));
+  }, [leaveGameOverWithAdCheck]);
 
   const handleToggleMute = useCallback(() => {
     setSave((prev) => ({ ...prev, muted: !prev.muted }));
@@ -637,7 +765,9 @@ export default function App() {
   const handleOpenDailyHub = useCallback((initialTab: DailyModalTab, fromSettings = false) => {
     setTodayKey(getLocalDateKey());
     setJustClaimedLogin(null);
+    setJustDoubledDaily(null);
     setJustClaimedQuest(null);
+    setDailyAdMessage(null);
     setDailyTab(initialTab);
     setReturnToSettings(fromSettings);
     if (fromSettings) setSettingsOpen(false);
@@ -651,8 +781,82 @@ export default function App() {
     if (!result) return;
     setSave(result.nextSave);
     setJustClaimedLogin(result.claimed);
+    setDailyAdMessage(null);
     soundRef.current?.playStunt();
   }, [save]);
+
+  const handleDoubleRunCoins = useCallback(async () => {
+    if (!adsSupported || adBusyRef.current || !runSummary || runSummary.totalEarned <= 0 || runCoinsDoubled) {
+      return;
+    }
+    adBusyRef.current = true;
+    setAdBusy(true);
+    setRunAdMessage(null);
+    try {
+      const result = await showRewardedAd('double_run');
+      setAdsState(getAdsRuntimeState());
+      if (result.rewarded) {
+        rewardedShownThisRunRef.current = true;
+        setRunCoinsDoubled(true);
+        setSave((prev) => ({
+          ...prev,
+          coins: prev.coins + runSummary.totalEarned,
+        }));
+        soundRef.current?.playStunt();
+        setRunAdMessage(`+${runSummary.totalEarned.toLocaleString()} bonus coins added!`);
+      } else if (result.reason === 'offline') {
+        setRunAdMessage('Offline — ads are unavailable right now.');
+      } else if (result.reason === 'dismissed') {
+        setRunAdMessage('Watch the full ad to earn 2x coins.');
+      } else {
+        setRunAdMessage('Ad could not load. Try again or continue.');
+      }
+    } finally {
+      adBusyRef.current = false;
+      setAdBusy(false);
+    }
+  }, [adsSupported, runCoinsDoubled, runSummary]);
+
+  const handleDoubleDailyReward = useCallback(async () => {
+    const key = getLocalDateKey();
+    if (!adsSupported || adBusyRef.current || !canDoubleDailyRewardToday(saveRef.current.dailyReward, key)) {
+      return;
+    }
+    adBusyRef.current = true;
+    setAdBusy(true);
+    setDailyAdMessage(null);
+    try {
+      const result = await showRewardedAd('double_daily');
+      setAdsState(getAdsRuntimeState());
+      if (result.rewarded) {
+        let doubledSpec: DailyRewardSpec | null = null;
+        setSave((prev) => {
+          const applied = applyDailyRewardDoubleClaim(prev, key);
+          if (!applied) return prev;
+          doubledSpec = applied.doubled;
+          return applied.nextSave;
+        });
+        if (doubledSpec) {
+          setJustDoubledDaily(doubledSpec);
+          soundRef.current?.playStunt();
+        }
+      } else if (result.reason === 'offline') {
+        setDailyAdMessage('Offline — ads are unavailable right now.');
+      } else if (result.reason === 'dismissed') {
+        setDailyAdMessage('Watch the full ad to double today’s reward.');
+      } else {
+        setDailyAdMessage('Ad could not load. Please try again later.');
+      }
+    } finally {
+      adBusyRef.current = false;
+      setAdBusy(false);
+    }
+  }, [adsSupported]);
+
+  const handleOpenAdPrivacy = useCallback(() => {
+    if (!adsSupported) return;
+    void openAdPrivacyOptions().then(setAdsState);
+  }, [adsSupported]);
 
   const handleClaimQuest = useCallback(
     (questId: string) => {
@@ -705,7 +909,9 @@ export default function App() {
   const handleCloseDaily = useCallback(() => {
     setDailyOpen(false);
     setJustClaimedLogin(null);
+    setJustDoubledDaily(null);
     setJustClaimedQuest(null);
+    setDailyAdMessage(null);
     if (returnToSettingsRef.current) {
       setReturnToSettings(false);
       setSettingsOpen(true);
@@ -764,7 +970,7 @@ export default function App() {
     const listener = CapacitorApp.addListener('backButton', () => {
       if (closeTopLayer()) return;
       if (gameStateRef.current === 'GAME_OVER') {
-        handleBackToTitle();
+        handleBackToTitleFromModal();
       } else {
         void CapacitorApp.exitApp();
       }
@@ -772,7 +978,7 @@ export default function App() {
     return () => {
       void listener.then((handle) => handle.remove());
     };
-  }, [closeTopLayer, handleBackToTitle]);
+  }, [closeTopLayer, handleBackToTitleFromModal]);
 
   // Keyboard controls + blur safety
   useEffect(() => {
@@ -813,9 +1019,14 @@ export default function App() {
       }
 
       if (e.code === 'Enter' || e.code === 'Space') {
-        if (gameStateRef.current === 'TITLE_MENU' || gameStateRef.current === 'GAME_OVER') {
+        if (gameStateRef.current === 'TITLE_MENU') {
           e.preventDefault();
           handleStartRun();
+          return;
+        }
+        if (gameStateRef.current === 'GAME_OVER') {
+          e.preventDefault();
+          handleRestartFromModal();
           return;
         }
       }
@@ -827,7 +1038,11 @@ export default function App() {
           gameStateRef.current === 'GAME_OVER')
       ) {
         e.preventDefault();
-        handleStartRun();
+        if (gameStateRef.current === 'GAME_OVER') {
+          handleRestartFromModal();
+        } else {
+          handleStartRun();
+        }
         return;
       }
 
@@ -899,6 +1114,7 @@ export default function App() {
     handleCloseLeaderboard,
     handleCloseTrophy,
     handlePause,
+    handleRestartFromModal,
     handleResume,
     handleStartRun,
     handleToggleMute,
@@ -928,7 +1144,9 @@ export default function App() {
   };
 
   const handleUnlockStage = (id: StageId) => {
-    const cost = STAGES[id].unlockCost;
+    const spec = STAGES[id];
+    if (typeof spec.unlockDistance === 'number') return;
+    const cost = spec.unlockCost;
     setSave((prev) => {
       if (prev.unlockedStages.includes(id) || prev.diamonds < cost) return prev;
       return {
@@ -1067,6 +1285,8 @@ export default function App() {
   const currentVehicle = VEHICLES[save.selectedVehicle];
   const stageBest = save.bestDistances[save.selectedStage] ?? 0;
   const dailyStatus = getDailyRewardStatus(save.dailyReward, todayKey);
+  const canDoubleDailyToday = canDoubleDailyRewardToday(save.dailyReward, todayKey);
+  const todayClaimedDailyReward = getTodayClaimedDailyReward(save.dailyReward, todayKey);
   const dailyQuests = getHydratedDailyQuests(save.dailyQuests, todayKey);
   const readyQuestsCount = getReadyQuestsCount(save.dailyQuests, todayKey);
   const completedQuestsCount = dailyQuests.filter((q) => q.completed).length;
@@ -1253,11 +1473,17 @@ export default function App() {
           completedQuests={runCompletedQuests}
           readyTrophiesCount={readyTrophiesCount}
           unlockedTrophies={runUnlockedTrophies}
+          unlockedStages={runUnlockedStages}
+          showDoubleCoinsAd={adsSupported && Boolean(runSummary && runSummary.totalEarned > 0)}
+          doubleCoinsClaimed={runCoinsDoubled}
+          doubleCoinsBusy={adBusy}
+          adMessage={runAdMessage}
+          onWatchDoubleCoinsAd={() => void handleDoubleRunCoins()}
           relayEndpointAvailable={relayStatus.relayEndpointAvailable}
           relayConfigured={relayStatus.configured}
           onResume={handleResume}
-          onRestart={handleStartRun}
-          onOpenGarage={() => setGarageOpen(true)}
+          onRestart={handleRestartFromModal}
+          onOpenGarage={handleOpenGarageFromEndModal}
           onOpenQuests={() => handleOpenDailyHub('quests', false)}
           onOpenTrophies={() => handleOpenTrophies(false)}
           onOpenChannel={() => handleOpenLeaderboard(false)}
@@ -1265,7 +1491,7 @@ export default function App() {
           postingScore={postingScore}
           scorePostResult={scorePostResult}
           onOpenAudio={() => handleOpenAudio(false)}
-          onBackToTitle={handleBackToTitle}
+          onBackToTitle={handleBackToTitleFromModal}
         />
       )}
 
@@ -1321,6 +1547,8 @@ export default function App() {
           unlockedTrophiesCount={unlockedTrophiesCount}
           totalTrophiesCount={achievements.length}
           scoreChannelLive={relayStatus.relayEndpointAvailable && relayStatus.configured}
+          showAdPrivacyOptions={adsSupported && adsState.privacyOptionsRequired}
+          onOpenAdPrivacy={handleOpenAdPrivacy}
           onToggleMute={handleToggleMute}
           onOpenAudio={() => handleOpenAudio(true)}
           onOpenQuests={() => handleOpenDailyHub('quests', true)}
@@ -1339,7 +1567,14 @@ export default function App() {
           loginStatus={dailyStatus}
           quests={dailyQuests}
           justClaimedLogin={justClaimedLogin}
+          justDoubledDaily={justDoubledDaily}
           justClaimedQuest={justClaimedQuest}
+          showDoubleDailyAd={adsSupported}
+          canDoubleToday={canDoubleDailyToday}
+          todayClaimedReward={todayClaimedDailyReward}
+          doubleDailyBusy={adBusy}
+          adMessage={dailyAdMessage}
+          onWatchDoubleDailyAd={() => void handleDoubleDailyReward()}
           onClaimLogin={handleClaimDailyReward}
           onClaimQuest={handleClaimQuest}
           backLabel={returnToSettings ? 'Back to settings' : undefined}
@@ -1348,7 +1583,9 @@ export default function App() {
             setDailyOpen(false);
             setReturnToSettings(false);
             setJustClaimedLogin(null);
+            setJustDoubledDaily(null);
             setJustClaimedQuest(null);
+            setDailyAdMessage(null);
             setGarageOpen(true);
           }}
           onStartDrive={handleStartRun}

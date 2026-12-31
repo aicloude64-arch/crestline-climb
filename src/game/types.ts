@@ -33,6 +33,7 @@ export interface DailyRewardState {
   streak: number;
   lastClaimDate: string | null;
   totalClaims: number;
+  lastDoubleClaimDate?: string | null;
 }
 
 export interface DailyRewardSpec {
@@ -169,6 +170,7 @@ export interface StageSpec {
   name: string;
   subtitle: string;
   unlockCost: number;
+  unlockDistance?: number;
   gravity: number;
   gripFactor: number;
   skyTop: string;

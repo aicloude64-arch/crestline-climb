@@ -127,12 +127,14 @@ Every biome reacts dynamically with multi-layered parallax weather particles, th
 ![Crestline Climb Stages Selection](docs/screenshots/03-stages.png)
 
 Switch to the **Stages** tab to unlock all six tracks, each with unique gravity, grip, weather, and terrain geometry:
-- **Meadow Ridge (`1.0g`):** Rolling grassy crests, timber bridges, and occasional launch ramps.
-- **Red Rock Desert (`1.05g`):** Sandstone drops and blowing desert dust gusts.
-- **Muddy Jungle (`1.02g`):** Monsoon rain, deep mud pools, spring kickers, and flexing log bridges.
-- **Arctic Peaks (`0.97g`):** Falling snow, icy boulders, and slick frosty climbs.
-- **Volcanic Ridge (`1.07g`):** Rising embers, jagged basalt slopes, mud/lava hazards, and thermal boost ramps.
-- **Lunar Basin (`0.4g`):** Ultra-low gravity craters under eternal starlight for massive stunt airtime.
+- **Meadow Ridge (`1.0g`):** Unlocked by default — rolling grassy crests, timber bridges, and occasional launch ramps.
+- **Red Rock Desert (`1.05g`):** Unlock with **1,000 diamonds** (`1,000 coins = 1 diamond`) — sandstone drops and blowing desert dust gusts.
+- **Muddy Jungle (`1.02g`):** Unlock with **1,500 diamonds** — monsoon rain, deep mud pools, spring kickers, and flexing log bridges.
+- **Arctic Peaks (`0.97g`):** Unlock with **2,000 diamonds** — falling snow, icy boulders, and slick frosty climbs.
+- **Volcanic Ridge (`1.07g`):** Unlocks automatically at **10,000 m** total career distance (cannot be purchased with coins or diamonds) — rising embers, jagged basalt slopes, mud/lava hazards, and thermal boost ramps.
+- **Lunar Basin (`0.4g`):** Unlocks automatically at **100,000 m** total career distance (cannot be purchased with coins or diamonds) — ultra-low gravity craters under eternal starlight for massive stunt airtime.
+
+Existing players who already unlocked **Volcanic Ridge** or **Lunar Basin** keep them. Locked distance-based stage cards show a live progress bar (e.g., `3,250 / 10,000 m`), and reaching a milestone displays an unlock message after the run.
 
 ---
 
@@ -169,8 +171,13 @@ Switch to the **Stages** tab to unlock all six tracks, each with unique gravity,
 ### 14. Cross-Platform Install & In-App OTA Updates
 ![Crestline Climb Install and Updates Hub](docs/screenshots/11-install-and-updates.png)
 
-- **Android APK Players (Live In-App Updates):** Checks GitHub Releases (`aicloude64-arch/crestline-climb`) on launch, silently downloads and verifies SHA-256 `crestline-web-bundle.zip` patches in the background, and highlights **Update Ready** on the Title Screen so updates apply inside the app on next launch or tap without re-downloading the full APK (falling back to direct APK download only if native plugins change).
+- **Android APK Players (Live In-App Updates):** Checks GitHub Releases (`aicloude64-arch/crestline-climb`) on launch, downloads and verifies SHA-256 OTA bundles (`crestline-web-bundle-admob.zip` for AdMob-enabled APKs), and highlights **Update Ready** on the Title Screen. Native-plugin-gated metadata (`requiredNativePlugins: ["AdMob"]`) ensures older pre-AdMob APKs do not auto-pull ad code and instead prompt players to install the updated APK once.
 - **Web, Desktop & iOS Players:** Install straight from the browser for standalone offline play and automatic Service Worker updates, or grab the Android APK anytime from the same hub.
+
+### Android Ads (AdMob v8 + UMP Consent)
+- Ads run **only on Android** via `@capacitor-community/admob` v8. On **Web/PWA**, no ads are loaded and all ad buttons are hidden.
+- Supports optional **Rewarded Ads** on Game Over (`Watch ad to double this run's coins`, once per run) and Daily Login (`Watch Ad · 2x Reward`, once per day), plus an **Interstitial** after every 3rd Game Over (never during driving and never right after a rewarded ad). Rewards are granted only after the SDK confirms completion, and offline/failed ads never block gameplay.
+- Uses **Google's official test IDs** by default. Before publishing, replace the AdMob **App ID** in `android/app/src/main/AndroidManifest.xml`, replace the test **Ad Unit IDs** and set `ADMOB_USE_TEST_ADS = false` in `src/game/adConfig.ts`, and run `npx cap sync android`.
 
 ---
 

@@ -43,6 +43,8 @@ export interface RemoteReleaseInfo {
   bundleUrl: string | null;
   bundleChecksum: string | null;
   bundleSizeBytes: number | null;
+  requiredNativePlugins: string[];
+  minNativeBuild: number;
   releasePageUrl: string;
   hasMetadata: boolean;
 }
@@ -63,7 +65,7 @@ export interface OtaBundleState {
   errorMessage?: string;
 }
 
-const SESSION_CACHE_KEY = 'crestline_update_check_v2';
+const SESSION_CACHE_KEY = 'crestline_update_check_v3';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 export function compareSemver(a: string, b: string): number {
@@ -107,6 +109,18 @@ function isAllowedBundleUrl(raw: unknown): raw is string {
   }
 }
 
+function hasRequiredNativePlugins(required: string[]): boolean {
+  if (required.length === 0) return true;
+  if (!Capacitor.isNativePlatform()) return false;
+  return required.every((pluginName) => {
+    try {
+      return Capacitor.isPluginAvailable(pluginName);
+    } catch {
+      return false;
+    }
+  });
+}
+
 function parseReleaseMetadata(body: string | undefined): {
   version?: string;
   build?: number;
@@ -115,6 +129,11 @@ function parseReleaseMetadata(body: string | undefined): {
   bundleUrl?: string;
   bundleChecksum?: string;
   bundleSizeBytes?: number;
+  otaV2Url?: string;
+  otaV2Checksum?: string;
+  otaV2SizeBytes?: number;
+  requiredNativePlugins: string[];
+  minNativeBuild: number;
 } | null {
   if (!body) return null;
   const match = body.match(/<!--\s*crestline-release:(\{[\s\S]*?\})\s*-->/);
@@ -128,7 +147,19 @@ function parseReleaseMetadata(body: string | undefined): {
       bundleUrl?: unknown;
       bundleChecksum?: unknown;
       bundleSizeBytes?: unknown;
+      otaV2Url?: unknown;
+      otaV2Checksum?: unknown;
+      otaV2SizeBytes?: unknown;
+      requiredNativePlugins?: unknown;
+      minNativeBuild?: unknown;
     };
+    const requiredNativePlugins = Array.isArray(parsed.requiredNativePlugins)
+      ? parsed.requiredNativePlugins.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+      : [];
+    const minNativeBuild =
+      typeof parsed.minNativeBuild === 'number' && Number.isFinite(parsed.minNativeBuild)
+        ? Math.max(0, Math.floor(parsed.minNativeBuild))
+        : 0;
     return {
       version: typeof parsed.version === 'string' ? parsed.version : undefined,
       build:
@@ -145,6 +176,16 @@ function parseReleaseMetadata(body: string | undefined): {
         typeof parsed.bundleSizeBytes === 'number' && Number.isFinite(parsed.bundleSizeBytes)
           ? parsed.bundleSizeBytes
           : undefined,
+      otaV2Url: isAllowedBundleUrl(parsed.otaV2Url) ? parsed.otaV2Url.trim() : undefined,
+      otaV2Checksum: isValidSha256(parsed.otaV2Checksum)
+        ? parsed.otaV2Checksum.trim().toLowerCase()
+        : undefined,
+      otaV2SizeBytes:
+        typeof parsed.otaV2SizeBytes === 'number' && Number.isFinite(parsed.otaV2SizeBytes)
+          ? parsed.otaV2SizeBytes
+          : undefined,
+      requiredNativePlugins,
+      minNativeBuild,
     };
   } catch {
     return null;
@@ -219,15 +260,30 @@ export function evaluateReleasePayload(
   const buildNewer = hasMetadata && remoteBuild > localBuild;
   const updateAvailable = versionNewer || buildNewer;
 
+  // Prefer v2 OTA metadata (which old pre-AdMob APKs do NOT recognize) and fall back
+  // to legacy fields only when no extra native plugins are required.
+  const requiredNativePlugins = meta?.requiredNativePlugins ?? [];
+  const minNativeBuild = meta?.minNativeBuild ?? 0;
+
   const resolvedBundleUrl =
+    meta?.otaV2Url ||
+    meta?.bundleUrl ||
     (bundleAsset && isAllowedBundleUrl(bundleAsset.browser_download_url)
       ? bundleAsset.browser_download_url
-      : null) ||
-    meta?.bundleUrl ||
-    null;
-  const resolvedChecksum = meta?.bundleChecksum ?? null;
+      : null);
+  const resolvedChecksum = meta?.otaV2Checksum ?? meta?.bundleChecksum ?? null;
+
+  // Guard: refuse OTA if this native APK is missing required native plugins (e.g. AdMob)
+  // or its built-in binary build is older than minNativeBuild.
+  const pluginsCompatible = hasRequiredNativePlugins(requiredNativePlugins);
+  const nativeBuildCompatible = CURRENT_APP_BUILD >= minNativeBuild;
+
   const otaAvailable = Boolean(
-    updateAvailable && resolvedBundleUrl && resolvedChecksum
+    updateAvailable &&
+      resolvedBundleUrl &&
+      resolvedChecksum &&
+      pluginsCompatible &&
+      nativeBuildCompatible
   );
 
   const remote: RemoteReleaseInfo = {
@@ -239,7 +295,9 @@ export function evaluateReleasePayload(
     apkSizeBytes: apkAsset?.size ?? null,
     bundleUrl: resolvedBundleUrl,
     bundleChecksum: resolvedChecksum,
-    bundleSizeBytes: bundleAsset?.size ?? meta?.bundleSizeBytes ?? null,
+    bundleSizeBytes: meta?.otaV2SizeBytes ?? bundleAsset?.size ?? meta?.bundleSizeBytes ?? null,
+    requiredNativePlugins,
+    minNativeBuild,
     releasePageUrl: payload.html_url || RELEASES_PAGE_URL,
     hasMetadata,
   };

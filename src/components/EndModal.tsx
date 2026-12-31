@@ -1,5 +1,5 @@
 import React from 'react';
-import { Send, Share2, SlidersHorizontal, Trophy } from 'lucide-react';
+import { Play, Send, Share2, SlidersHorizontal, Trophy } from 'lucide-react';
 import { STAGES, VEHICLES } from '../game/catalog';
 import { ScoreSubmissionResult } from '../game/telegramLeaderboard';
 import {
@@ -21,6 +21,12 @@ interface EndModalProps {
   completedQuests: DailyQuestSpec[];
   readyTrophiesCount: number;
   unlockedTrophies: AchievementSpec[];
+  unlockedStages?: StageId[];
+  showDoubleCoinsAd?: boolean;
+  doubleCoinsClaimed?: boolean;
+  doubleCoinsBusy?: boolean;
+  adMessage?: string | null;
+  onWatchDoubleCoinsAd?: () => void;
   relayEndpointAvailable: boolean;
   relayConfigured: boolean;
   onResume: () => void;
@@ -46,6 +52,12 @@ export const EndModal: React.FC<EndModalProps> = ({
   completedQuests,
   readyTrophiesCount,
   unlockedTrophies,
+  unlockedStages = [],
+  showDoubleCoinsAd = false,
+  doubleCoinsClaimed = false,
+  doubleCoinsBusy = false,
+  adMessage = null,
+  onWatchDoubleCoinsAd,
   relayEndpointAvailable,
   relayConfigured,
   onResume,
@@ -145,17 +157,55 @@ export const EndModal: React.FC<EndModalProps> = ({
                     Trophy Unlocked: {unlockedTrophies.map((t) => t.title).join(', ')}
                   </p>
                 )}
+                {unlockedStages.length > 0 && (
+                  <p className="rounded-lg border border-amber-400/50 bg-amber-950/50 px-2.5 py-1.5 text-xs font-bold text-amber-200">
+                    New Map Unlocked: {unlockedStages.map((sid) => STAGES[sid].name).join(', ')}!
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="flex flex-col gap-1.5 sm:gap-2 short:gap-1.5">
               <button
                 type="button"
+                disabled={doubleCoinsBusy}
                 onClick={onRestart}
-                className="w-full whitespace-nowrap rounded-xl bg-amber-500 px-4 py-2 sm:py-2.5 short:py-1.5 text-sm sm:text-base font-extrabold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                className="w-full whitespace-nowrap rounded-xl bg-amber-500 px-4 py-2 sm:py-2.5 short:py-1.5 text-sm sm:text-base font-extrabold text-slate-950 transition-colors hover:bg-amber-400 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
               >
                 Drive Again
               </button>
+              {showDoubleCoinsAd && onWatchDoubleCoinsAd && (
+                <>
+                  <button
+                    type="button"
+                    disabled={doubleCoinsBusy || doubleCoinsClaimed}
+                    onClick={onWatchDoubleCoinsAd}
+                    className={`flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                      doubleCoinsClaimed
+                        ? 'border-emerald-500/50 bg-emerald-950/50 text-emerald-300 cursor-default'
+                        : 'border-emerald-400/80 bg-emerald-600/90 text-slate-950 hover:bg-emerald-500 disabled:opacity-60'
+                    }`}
+                  >
+                    <Play className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
+                    <span className="truncate">
+                      {doubleCoinsClaimed
+                        ? '2x Coins Claimed!'
+                        : doubleCoinsBusy
+                          ? 'Loading Ad...'
+                          : "Watch ad to double this run's coins"}
+                    </span>
+                  </button>
+                  {adMessage && (
+                    <p
+                      className={`text-center text-[11px] font-medium ${
+                        doubleCoinsClaimed ? 'text-emerald-300' : 'text-amber-300'
+                      }`}
+                    >
+                      {adMessage}
+                    </p>
+                  )}
+                </>
+              )}
               {readyQuestsCount > 0 && (
                 <button
                   type="button"

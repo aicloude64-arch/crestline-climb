@@ -6,6 +6,7 @@ import {
   DECAL_TRIM_SWATCHES,
   DEFAULT_CUSTOMIZATIONS,
   getUpgradeCost,
+  isStageUnlocked,
   MAX_UPGRADE_LEVEL,
   PAINT_SWATCHES,
   STAGE_ORDER,
@@ -713,9 +714,20 @@ export const GarageModal: React.FC<GarageModalProps> = ({
               <div className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2 min-[740px]:grid-cols-3">
               {STAGE_ORDER.map((sid) => {
                 const st = STAGES[sid];
-                const unlocked = save.unlockedStages.includes(sid);
+                const totalDistance = Math.floor(save.careerStats.totalDistance);
+                const unlocked = isStageUnlocked(save.unlockedStages, totalDistance, sid);
                 const selected = save.selectedStage === sid;
-                const canAfford = save.diamonds >= st.unlockCost;
+                const unlockDistance = st.unlockDistance;
+                const isDistanceLocked = !unlocked && typeof unlockDistance === 'number';
+                const canAfford = !isDistanceLocked && save.diamonds >= st.unlockCost;
+                const progressCurrent =
+                  typeof unlockDistance === 'number'
+                    ? Math.min(totalDistance, unlockDistance)
+                    : 0;
+                const progressRatio =
+                  typeof unlockDistance === 'number' && unlockDistance > 0
+                    ? Math.min(100, Math.round((progressCurrent / unlockDistance) * 100))
+                    : 0;
                 const best = save.bestDistances[sid] ?? 0;
                 const weatherSummary =
                   st.weather === 'snow'
@@ -736,14 +748,16 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                     type="button"
                     onClick={() => {
                       if (unlocked) onSelectStage(sid);
-                      else if (canAfford) onUnlockStage(sid);
+                      else if (!isDistanceLocked && canAfford) onUnlockStage(sid);
                     }}
-                    disabled={!unlocked && !canAfford}
+                    disabled={!unlocked && (isDistanceLocked || !canAfford)}
                     className={`flex flex-col overflow-hidden rounded-xl border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                       selected
                         ? 'border-amber-400 bg-slate-800'
                         : unlocked
                         ? 'border-slate-800 bg-slate-950/60 hover:border-slate-600'
+                        : isDistanceLocked
+                        ? 'border-slate-700/80 bg-slate-950/55 cursor-not-allowed'
                         : canAfford
                         ? 'border-cyan-500/70 bg-slate-950/60 hover:border-cyan-400'
                         : 'border-slate-800/70 bg-slate-950/40 opacity-60 cursor-not-allowed'
@@ -859,25 +873,54 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                         ) : null}
                       </div>
                       <p className="text-xs leading-relaxed text-slate-400">{st.subtitle}</p>
-                      <div className="mt-auto flex items-center justify-between gap-2 pt-2 text-xs text-slate-300">
-                        <span
-                          className={`inline-flex items-center gap-1 font-mono tabular-nums whitespace-nowrap ${
-                            unlocked ? '' : 'font-bold text-cyan-300'
-                          }`}
-                        >
-                          {unlocked ? (
-                            `Best ${best}m`
-                          ) : (
-                            <>
-                              <Gem className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              <span>Unlock · {st.unlockCost.toLocaleString()}</span>
-                            </>
-                          )}
-                        </span>
-                        <span className="text-slate-400 tabular-nums whitespace-nowrap">
-                          {weatherSummary}
-                        </span>
-                      </div>
+                      {isDistanceLocked && typeof unlockDistance === 'number' ? (
+                        <div className="mt-auto space-y-1.5 pt-2">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-mono font-bold text-amber-300 tabular-nums whitespace-nowrap">
+                              {progressCurrent.toLocaleString()} / {unlockDistance.toLocaleString()} m
+                            </span>
+                            <span className="text-slate-400 tabular-nums whitespace-nowrap">
+                              {weatherSummary}
+                            </span>
+                          </div>
+                          <div
+                            className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800"
+                            role="progressbar"
+                            aria-valuenow={progressCurrent}
+                            aria-valuemin={0}
+                            aria-valuemax={unlockDistance}
+                            aria-label={`${st.name} unlock progress`}
+                          >
+                            <div
+                              className="h-full rounded-full bg-amber-400 transition-all duration-300"
+                              style={{ width: `${progressRatio}%` }}
+                            />
+                          </div>
+                          <p className="text-[11px] font-medium text-slate-400">
+                            Drive total distance to unlock
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="mt-auto flex items-center justify-between gap-2 pt-2 text-xs text-slate-300">
+                          <span
+                            className={`inline-flex items-center gap-1 font-mono tabular-nums whitespace-nowrap ${
+                              unlocked ? '' : 'font-bold text-cyan-300'
+                            }`}
+                          >
+                            {unlocked ? (
+                              `Best ${best}m`
+                            ) : (
+                              <>
+                                <Gem className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span>Unlock · {st.unlockCost.toLocaleString()}</span>
+                              </>
+                            )}
+                          </span>
+                          <span className="text-slate-400 tabular-nums whitespace-nowrap">
+                            {weatherSummary}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </button>
                 );

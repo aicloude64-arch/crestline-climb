@@ -1,4 +1,4 @@
-import { DEFAULT_CUSTOMIZATIONS } from './catalog';
+import { DEFAULT_CUSTOMIZATIONS, STAGE_ORDER, STAGES } from './catalog';
 import {
   AchievementsState,
   AudioSettings,
@@ -26,6 +26,7 @@ const DEFAULT_DAILY_REWARD: DailyRewardState = {
   streak: 0,
   lastClaimDate: null,
   totalClaims: 0,
+  lastDoubleClaimDate: null,
 };
 
 const DEFAULT_DAILY_QUESTS: DailyQuestsState = {
@@ -201,6 +202,26 @@ export function loadSave(): SaveData {
       bestDistances.jungle +
       bestDistances.volcano;
 
+    const resolvedTotalDistance =
+      typeof rawCareer?.totalDistance === 'number' && Number.isFinite(rawCareer.totalDistance)
+        ? Math.max(fallbackCareerDist, Math.floor(rawCareer.totalDistance))
+        : fallbackCareerDist;
+
+    const baseUnlockedStages = Array.isArray(parsed.unlockedStages)
+      ? Array.from(new Set(['countryside' as StageId, ...parsed.unlockedStages.filter(isValidStageId)]))
+      : [...fallback.unlockedStages];
+
+    for (const sid of STAGE_ORDER) {
+      const required = STAGES[sid].unlockDistance;
+      if (
+        typeof required === 'number' &&
+        resolvedTotalDistance >= required &&
+        !baseUnlockedStages.includes(sid)
+      ) {
+        baseUnlockedStages.push(sid);
+      }
+    }
+
     return {
       coins:
         typeof parsed.coins === 'number' && Number.isFinite(parsed.coins)
@@ -220,9 +241,7 @@ export function loadSave(): SaveData {
       selectedVehicle: isValidVehicleId(parsed.selectedVehicle)
         ? parsed.selectedVehicle
         : fallback.selectedVehicle,
-      unlockedStages: Array.isArray(parsed.unlockedStages)
-        ? Array.from(new Set(['countryside' as StageId, ...parsed.unlockedStages.filter(isValidStageId)]))
-        : fallback.unlockedStages,
+      unlockedStages: baseUnlockedStages,
       unlockedVehicles: Array.isArray(parsed.unlockedVehicles)
         ? Array.from(new Set(['jeep' as VehicleId, ...parsed.unlockedVehicles.filter(isValidVehicleId)]))
         : fallback.unlockedVehicles,
@@ -261,6 +280,9 @@ export function loadSave(): SaveData {
           typeof rawDaily?.totalClaims === 'number' && Number.isFinite(rawDaily.totalClaims)
             ? Math.max(0, Math.floor(rawDaily.totalClaims))
             : fallback.dailyReward.totalClaims,
+        lastDoubleClaimDate: validDateKey(rawDaily?.lastDoubleClaimDate)
+          ? rawDaily.lastDoubleClaimDate
+          : null,
       },
       dailyQuests: {
         dateKey: validDateKey(rawQuests?.dateKey) ? rawQuests.dateKey : null,
@@ -285,10 +307,7 @@ export function loadSave(): SaveData {
             : 0,
       },
       careerStats: {
-        totalDistance:
-          typeof rawCareer?.totalDistance === 'number' && Number.isFinite(rawCareer.totalDistance)
-            ? Math.max(fallbackCareerDist, Math.floor(rawCareer.totalDistance))
-            : fallbackCareerDist,
+        totalDistance: resolvedTotalDistance,
         totalFlips:
           typeof rawCareer?.totalFlips === 'number' && Number.isFinite(rawCareer.totalFlips)
             ? Math.max(0, Math.floor(rawCareer.totalFlips))
