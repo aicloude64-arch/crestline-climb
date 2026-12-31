@@ -829,15 +829,10 @@ export default function App() {
       const result = await showRewardedAd('double_daily');
       setAdsState(getAdsRuntimeState());
       if (result.rewarded) {
-        let doubledSpec: DailyRewardSpec | null = null;
-        setSave((prev) => {
-          const applied = applyDailyRewardDoubleClaim(prev, key);
-          if (!applied) return prev;
-          doubledSpec = applied.doubled;
-          return applied.nextSave;
-        });
-        if (doubledSpec) {
-          setJustDoubledDaily(doubledSpec);
+        const applied = applyDailyRewardDoubleClaim(saveRef.current, key);
+        if (applied) {
+          setSave((prev) => applyDailyRewardDoubleClaim(prev, key)?.nextSave ?? prev);
+          setJustDoubledDaily(applied.doubled);
           soundRef.current?.playStunt();
         }
       } else if (result.reason === 'offline') {

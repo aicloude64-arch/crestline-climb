@@ -334,7 +334,14 @@ export async function showRewardedAd(
     }
 
     return { rewarded: false, reason: 'dismissed' };
-  } catch {
+  } catch (err) {
+    const code =
+      err && typeof err === 'object' && 'code' in err
+        ? (err as { code?: unknown }).code
+        : undefined;
+    if (code === 'REWARDED_AD_CANCELLED') {
+      return { rewarded: false, reason: 'dismissed' };
+    }
     return { rewarded: false, reason: 'failed' };
   } finally {
     for (const handle of handles) {

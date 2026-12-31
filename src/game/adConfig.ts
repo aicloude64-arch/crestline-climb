@@ -21,21 +21,21 @@
  * ---------------------------------------------------------------------------
  */
 
-/** Official Google AdMob Android test App ID (mirrors AndroidManifest.xml). */
-export const ADMOB_ANDROID_APP_ID = 'ca-app-pub-3940256099942544~3347511713';
+/** AdMob Android App ID (mirrors AndroidManifest.xml). */
+export const ADMOB_ANDROID_APP_ID = 'ca-app-pub-3245011766011167~6934281144';
 
 /** Keep `true` while developing/testing so Google serves safe test ads. */
 export const ADMOB_USE_TEST_ADS = true;
 
-/** Official Google AdMob Android test Ad Unit IDs. */
+/** AdMob Android Ad Unit IDs. */
 export const ADMOB_AD_UNIT_IDS = {
   android: {
     /** Interstitial shown after every 3rd Game Over (never during driving or right after a rewarded ad). */
-    interstitial: 'ca-app-pub-3940256099942544/1033173712',
+    interstitial: 'ca-app-pub-3245011766011167/8641426120',
     /** Rewarded video on Game Over: double this run's earned coins (once per run). */
-    rewardedDoubleRun: 'ca-app-pub-3940256099942544/5224354917',
+    rewardedDoubleRun: 'ca-app-pub-3245011766011167/6718658722',
     /** Rewarded video on Daily Login: double today's daily login reward (once per day). */
-    rewardedDoubleDaily: 'ca-app-pub-3940256099942544/5224354917',
+    rewardedDoubleDaily: 'ca-app-pub-3245011766011167/5791901503',
   },
 } as const;
 
